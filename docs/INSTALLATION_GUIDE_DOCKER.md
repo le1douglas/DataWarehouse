@@ -81,11 +81,10 @@ From a new Windows 11 PC to a running dev and prod stack, with Excel and VS Code
 
 - `powershell -ExecutionPolicy Bypass -File docker\02_setup_dev.ps1`
   - Builds the `pipeline`, `webapps` and `dev` images, starts postgres, creates the `airflow` database when it is
-    missing, starts Airflow and the web app, runs `meltano install` and `dbt debug` in the Airflow scheduler, and ends
-    with the setup build. `airflow-init`, started by `up` before the other Airflow components, installs the dbt packages
-    and refreshes Airflow's manifest, which the DAGs are drawn from
-    (`airflow/dags/utils/dbt_task_group.py`), into `/dbt-state/dev/airflow-manifest` (see
-    **Daily workflow**)
+    missing, starts Airflow and the web app, runs `dbt debug` in the Airflow scheduler, and ends with the setup build. `airflow-init`, started by
+    `up` before the other Airflow components, installs the dbt packages and refreshes Airflow's manifest, which
+    `refresh_metadata`'s gold tasks are drawn from (`airflow/dags/utils/dbt_task_group.py`), into
+    `/dbt-state/dev/airflow-manifest` (see **Daily workflow**)
   - First run takes a few minutes; safe to run again; stops at the first failing step
   - Ends with `dev setup done`
 
@@ -94,20 +93,19 @@ From a new Windows 11 PC to a running dev and prod stack, with Excel and VS Code
 - Docker Desktop → **Containers** → group `dw-dev` → `dw-dev-postgres-1`, `dw-dev-airflow-api-server-1`,
   `dw-dev-airflow-scheduler-1`, `dw-dev-airflow-dag-processor-1` running, `dw-dev-airflow-init-1` exited
 - Airflow UI at `http://localhost:8090` (`AIRFLOW_PORT` in `docker/.env`), no login: the DAGs
-  `refresh_metadata`, `load_journal_entries` and `load_plants_batches`, and **Admin** → **Pools** → `publish` with 1 slot
+  `load_dataset` and `refresh_metadata`, and **Admin** → **Pools** → `publish` with 1 slot
 - `docker exec dw-dev-postgres-1 psql -U postgres -d DataWarehouse -c "SHOW timezone;"` → `Europe/Amsterdam`
 - `docker exec dw-dev-postgres-1 psql -U postgres -d DataWarehouse -c "SELECT now();"` → Amsterdam offset (`+01`
   winter, `+02` summer)
 - `docker exec dw-dev-postgres-1 psql -U postgres -d DataWarehouse -c "\dt dw_*.*"` → `brnz_journal_entries`,
   `brnz_plants_batches` and `ctl_loads`
-- `docker exec dw-dev-postgres-1 psql -U postgres -l` → `DataWarehouse`, `airflow` and `meltano`
-- `docker exec dw-dev-postgres-1 psql -U postgres -d meltano -c "\dt"` → `alembic_version`, `plugin_settings`, `runs`,
-  `state`: Meltano's own tables, created by `meltano install`
+- `docker exec dw-dev-postgres-1 psql -U postgres -l` → `DataWarehouse` and `airflow`
 - `docker image ls` → `pipeline`, `webapps` and `dev`, tag `dev`
-- `docker volume ls` → `dw-dev_pgdata`, `dw-dev_meltano-plugins`, `dw-dev_dbt-state` (what dbt writes, and dev's
-  dbt packages, not in the repo folder), `dw-dev_airflow-logs`
+- `docker volume ls` → `dw-dev_pgdata`, `dw-dev_dbt-state` (what dbt writes, and dev's dbt packages, not in the repo
+  folder), `dw-dev_airflow-logs`, `dw-dev_work-in-progress` (the web app's unfinished walks)
 - `docker exec dw-dev-airflow-scheduler-1 ls /dbt-state /dbt-state/dev` → `dev` (and `metadata-export` once
-  `refresh_metadata` has run); `airflow-manifest`, `interactive`, `packages`, `setup-build`
+  `refresh_metadata` has run); `airflow-manifest`, `interactive`, `packages`, `setup-build` (and `load` once a load
+  has run)
 - `docker exec dw-dev-postgres-1 psql -U postgres -d DataWarehouse -c "\dn dw_*"` → `dw_bronze`, `dw_control`,
   `dw_elementary`, `dw_gold`, `dw_seeds` and `dw_silver`: the script's last step, `dbt build --selector setup`, built
   the seeds, every model (silver and gold empty) and Elementary's tables. The database is ready for its first loads,
@@ -120,7 +118,7 @@ From a new Windows 11 PC to a running dev and prod stack, with Excel and VS Code
 - No uncommitted changes (commit or stash first): the build switches the repo to the tag
 - `powershell -ExecutionPolicy Bypass -File docker\03_setup_prod.ps1`
   - Builds the `pipeline` and `webapps` images of `RELEASE` from the tag's code, then switches the
-    repo back. The `pipeline` image holds dbt, Meltano, their projects and the dbt packages; its build runs
+    repo back. The `pipeline` image holds Airflow, the DAGs, dbt, its project and the dbt packages; its build runs
     `dbt parse` to check the project
   - Images of `RELEASE` that exist are not rebuilt
   - Starts postgres, creates the `airflow` database when it is missing, starts Airflow and the web app (`airflow-init`
@@ -134,7 +132,7 @@ From a new Windows 11 PC to a running dev and prod stack, with Excel and VS Code
 - Docker Desktop → **Containers** → group `dw-prod` → `dw-prod-postgres-1` running
 - `docker exec dw-prod-postgres-1 psql -U postgres -d DataWarehouse -c "SHOW timezone;"` → `Europe/Amsterdam`
 - `docker exec dw-prod-postgres-1 psql -U postgres -d DataWarehouse -c "\dt dw_*.*"` → the same tables as dev
-- `docker exec dw-prod-postgres-1 psql -U postgres -l` → `DataWarehouse`, `airflow` and `meltano`
+- `docker exec dw-prod-postgres-1 psql -U postgres -l` → `DataWarehouse` and `airflow`
 - `docker image ls` → `pipeline` and `webapps`, tag = `RELEASE`
 - Airflow UI at `http://localhost:8091` (`AIRFLOW_PORT` in `docker/.env.prod`)
 - `docker compose -f docker/compose.yaml -f docker/compose.prod.yaml --env-file docker/.env.prod exec airflow-scheduler dbt debug`
@@ -174,17 +172,14 @@ Start → **ODBC Data Sources (64-bit)** → **System DSN** → **Add** → `Pos
   - **Port:** `5432` (dev) / `5433` (prod)
   - **Password:** `POSTGRES_PASSWORD` of `docker/.env` (dev) / `docker/.env.prod` (prod)
 - Check: right-click → **New Query** → `SELECT version();` → `PostgreSQL 18.x (Debian ...)`
-- Meltano's own database, `meltano`, is on the same server: the same connection with **Database:** `meltano`, if the
-  sidebar does not list it next to `DataWarehouse`
 
 ### The dev container
 
 - `code .` from the repo root
 - `Ctrl + Shift + P` → **Dev Containers: Reopen in Container**
-  - One container, `dev`, with every tool: `dbt`, `meltano`, `python`, `ruff`, `sqlfluff`, `pytest`, from any folder
+  - One container, `dev`, with every tool: `dbt`, `python`, `ruff`, `sqlfluff`, `pytest`, from any folder
   - First open installs the extensions and Claude Code in the container
   - Claude Code: sign in once. Its login, settings and memory are kept in the `dw-dev_claude-config` volume
-  - `meltano.yml` gets completion and validation from Meltano's schema (YAML extension)
   - Back to Windows: **Dev Containers: Reopen Folder Locally**
 - What is where, and how to move Claude's volume to another machine: `docs/DEV_CONTAINER.md`
 
@@ -216,13 +211,16 @@ Setup is done.
 
 **Refresh Airflow's manifest**
 
-- The load DAGs are drawn from Airflow's manifest, in `/dbt-state/<RELEASE>/airflow-manifest` of the `dbt-state`
-  volume, not from the dbt project: a new, renamed or removed model or test reaches them only when it is refreshed
+- `refresh_metadata`'s gold tasks are drawn from Airflow's manifest, in `/dbt-state/<RELEASE>/airflow-manifest` of the
+  `dbt-state` volume, not from the dbt project: a new, renamed or removed gold model or test reaches them only when it
+  is refreshed
+- The load DAG does not use it: its `dbt build` reads the project, so a changed model or test reaches its next run at
+  once. Never change one while a load runs
 - Refreshed by `airflow-init` on every `up`, so by `02_setup_dev.ps1` and `03_setup_prod.ps1` too. In the dev
   container, without an `up`:
   `dbt parse --target-path $DBT_STATE_DIR/airflow-manifest/target --log-path $DBT_STATE_DIR/airflow-manifest/logs`
-- Never while a load runs, and no `up` while a load runs: it would change the DAG under the load. No other dbt
-  command writes it: your commands and dbt Power User write to `interactive`, the setup build to `setup-build`
+- No `up` while a load runs: it can recreate the scheduler under the load. No other dbt command writes the manifest:
+  your commands and dbt Power User write to `interactive`, the setup build to `setup-build`, the load DAG to `load`
 - The ERD of the dev container (dbterd) reads `/dbt-state/metadata-export`. To draw the current project:
   `dbt docs generate --target-path $DBT_METADATA_EXPORT_DIR/target --log-path $DBT_METADATA_EXPORT_DIR/logs`
 - Each prod release has its own folder, `/dbt-state/<RELEASE>`, so a rollback finds its manifest unchanged. Old ones
@@ -231,34 +229,43 @@ Setup is done.
 
 **Load a file**
 
-- A load is one dataset, one run of its DAG, `load_<dataset>`, started by hand in the Airflow UI (dev
-  `http://localhost:8090`, prod `http://localhost:8091`): the DAG → **Trigger**. A new DAG starts paused: unpause it
-  first. From the dev container, `airflow dags trigger load_<dataset>` does the same
-- Each dataset has its own file in `USER_FILES_DIR` (`docker/.env`), its own extractor in
-  `meltano/meltano.yml` and its own bronze table. Dev and prod each read their own folder:
+- A load is one file of one dataset, one run of the DAG `load_dataset`, started by hand in the Airflow UI (dev
+  `http://localhost:8090`, prod `http://localhost:8091`): the DAG → **Trigger**, with two params. A new DAG starts
+  paused: unpause it first
+  - `dataset`: `journal_entries` or `plants_batches`
+  - `file_path`: relative to `USER_FILES_DIR` (`docker/.env`), the folder the scheduler sees as `/user_files`. Dev and
+    prod each read their own folder
+- From the dev container:
+  `airflow dags trigger load_dataset --conf '{"dataset": "journal_entries", "file_path": "webapps/journal_entries/2026-12-01-morning.csv"}'`
 
-  | Dataset | DAG | File | Extractor | Bronze table |
-  | --- | --- | --- | --- | --- |
-  | Journal entries | `load_journal_entries` | `manual/journal_entries/journal_entries.csv` | `tap-csv-journal-entries` | `brnz_journal_entries` |
-  | Plants batches | `load_plants_batches` | `plants_batches/plants_batches.csv` | `tap-csv-plants-batches` | `brnz_plants_batches` |
+  | `dataset` | Where its files are | Bronze table |
+  | --- | --- | --- |
+  | `journal_entries` | `webapps/journal_entries/`, one csv per walk, exported by the web app | `brnz_journal_entries` |
+  | `plants_batches` | `plants_batches/plants_batches.csv` | `brnz_plants_batches` |
 
-- The run, one task after the other (`airflow/dags/load_datasets.py`):
-  - `no_open_load`: stops the run when the dataset has a load still `landed` or `accepted` (see pitfalls)
-  - `make_load_id`, `ingest`: a new uuidv7, and Meltano appends the file to bronze with it as `load_id` on every row
-  - `landed`, `audit`: `stg_<dataset>` holds that load alone, and its data tests judge it. One Airflow task per dbt
-    node, so the UI shows which test refused it
-  - `accepted`, `publish`: silver merges the load, then gold is built on it, in the `publish` pool (one at a time
-    across every dataset)
-  - `published`: the load is in silver and gold
+- One run at a time, of any dataset. The run, one task after the other (`airflow/dags/load_dataset.py`):
+  - `make_load_id`: a new uuidv7, the load's `load_id`
+  - `ingest` (`airflow/dags/utils/ingest_csv.py`):
+    - stops, with nothing recorded, when the dataset has a load still `landed` or `accepted` (see pitfalls)
+    - refuses the file, with no rows in bronze, when it was loaded before (the same content, unless that load
+      `failed`), cannot be parsed (utf-8, `,` between values, `"` around them), or its header is not the bronze
+      table's columns, each once, in any order
+    - otherwise copies every value as text into bronze, each row with the `load_id`, in one transaction with the
+      load's `landed` row
+  - `audit`: `dbt build` of `stg_<dataset>`, which holds that load alone, and its data tests judge it. Which test
+    refused it is in the task's log
+  - `accepted`, `publish`: silver merges the load, then gold is built on it, in the `publish` pool (never at the
+    same time as `refresh_metadata`)
+  - `published`: the load is in silver and gold. `refused` and `failed` run instead when a step fails
 - The state of every load is one row in `dw_control.ctl_loads`, written only by the DAG:
   `select * from dw_control.ctl_loads order by load_id desc;`
 - Passed: `published`, silver holds the load. A row with the same key as one already in silver replaces it, with a
   warning
-- Refused: a data test failed or dbt errored in `audit`. The load stays in bronze as a record of what arrived, and
-  silver keeps what it had. Fix the file where it came from and trigger the DAG again: every run is a new load
+- Refused: `ingest` refused the file, or a data test failed or dbt errored in `audit`. A load refused by `audit` stays
+  in bronze as a record of what arrived; one refused by `ingest` has no rows there, only its row in `ctl_loads`, the
+  reason in the task's log. Silver keeps what it had. Fix the file where it came from and trigger the DAG again:
+  every run is a new load
 - Failed: `publish` failed. Silver may hold the load already: look before sending the file again
-- `tap-csv` alone is the base the extractors inherit from: it has no file, so running it fails
-- Each Meltano run is a row in `runs` of the `meltano` database
 
 **See what failed or warned in a load**
 
@@ -283,7 +290,6 @@ All in the dev container, from `/usr/app`:
 
 - `pytest` (no tests yet), `ruff check`, `ruff format`
 - `sqlfluff format data_build_tool/models`, `sqlfluff lint data_build_tool/models` (the database must be up)
-- `meltano config print tap-csv` shows a plugin's config as the run sees it, env vars filled in
 
 ### Dev as a copy of prod
 
@@ -293,12 +299,6 @@ All in the dev container, from `/usr/app`:
 
 - Tag and push the release as in `docs/GIT_STANDARDS.md` (**Releases**), set `RELEASE` in `docker/.env.prod` to it,
   run `03_setup_prod.ps1`
-- The first release with Meltano, on a prod database that already exists: create Meltano's database once (it is
-  created by itself only on a new volume), then check as in section 5
-
-  ```powershell
-  Get-Content postgres\00_create_meltano_database.sql | docker exec -i dw-prod-postgres-1 psql -U postgres -d postgres
-  ```
 
 ---
 
@@ -312,16 +312,21 @@ All in the dev container, from `/usr/app`:
 - **Prod `up` fails with `pull access denied for pipeline` / `webapps`:** the images of `RELEASE` were not built: run `03_setup_prod.ps1`.
 - **`03_setup_prod.ps1` fails on `docker/pipeline/Dockerfile` not found:** `RELEASE` is a tag from before the pipeline image. Tag
   a release that has it.
-- **`no_open_load` fails with `has an open load`:** an earlier run stopped between a dbt step and its state write (a
+- **`ingest` fails with `has an open load`:** an earlier run stopped between a dbt step and its state write (a
   database outage), and left its load `landed` or `accepted`. Look at it in `dw_control.ctl_loads`, end it by hand
   (`update dw_control.ctl_loads set state = 'refused', updated_at = clock_timestamp() where load_id = '<load_id>';`,
   or `'failed'` when its publish had started), then trigger the DAG again.
+- **`ingest` fails with `missing or not a file` or `outside the user files folder`:** `file_path` is relative to
+  `USER_FILES_DIR`, without `/user_files/` in front, such as `plants_batches/plants_batches.csv`. Nothing is recorded:
+  trigger the DAG again with the right path.
+- **`ingest` refuses with `the same file was loaded before`:** that content is already a load, listed with its state.
+  A file is sent again only after its load `failed`; a fixed file has new content.
 - **A good file is refused with `could not translate host name "postgres"`, or another connection error:** postgres
   was recreated during the run (see the compose pitfall below). The audit has no retries: trigger the DAG again.
-- **No load DAGs in the Airflow UI, an import error about `manifest.json`:** Airflow's manifest is missing:
+- **No `refresh_metadata` in the Airflow UI, an import error about `manifest.json`:** Airflow's manifest is missing:
   `airflow-init` failed, or the release's folder is new. Look at the `airflow-init` container's log, then run
   `02_setup_dev.ps1` (or `03_setup_prod.ps1`) again.
-- **A new dbt model or test has no task in the DAG:** Airflow's manifest is from before it. Refresh it (see
+- **A new gold model or test has no task in `refresh_metadata`:** Airflow's manifest is from before it. Refresh it (see
   **Daily workflow**); in prod it comes with the next release.
 - **`03_setup_prod.ps1` stops with `uncommitted changes`:** commit or stash, then run it again.
 - **Port 5432 already in use:** a PostgreSQL installed on Windows (old setup). Stop it: `Get-Service *postgres*`,
@@ -330,25 +335,18 @@ All in the dev container, from `/usr/app`:
 
   ```powershell
   docker compose -f docker/compose.yaml -f docker/compose.dev.yaml --profile job --profile dev down
-  docker volume rm dw-dev_pgdata dw-dev_meltano-plugins dw-dev_dbt-state dw-dev_airflow-logs
+  docker volume rm dw-dev_pgdata dw-dev_dbt-state dw-dev_airflow-logs
   powershell -ExecutionPolicy Bypass -File docker\02_setup_dev.ps1
   ```
 
   - Without the two `--profile`, `down` leaves the job and dev containers running on the old network
-  - Also deletes the `airflow` database (every DAG run), the `meltano` database (Meltano's run history), dev's Meltano
-    plugins, and everything in `dbt-state` (dbt packages, Airflow's manifest, the other roles' folders): the setup script makes them again, and builds the seeds, every model and
+  - Also deletes the `airflow` database (every DAG run) and everything in `dbt-state` (dbt packages, Airflow's manifest, the other roles' folders): the setup script makes them again, and builds the seeds, every model and
     Elementary's tables before the first load
   - Not `down -v`: it would also delete `dw-dev_claude-config`, Claude Code's login, settings and memory
 - **Password changed in `.env`, login fails:** the password is applied only when the volume is created. Either
   `ALTER USER postgres PASSWORD '...'` in the database, or reset dev.
-- **DDL changed, nothing happens:** `00_create_meltano_database.sql` and `01_create_schemas_and_tables.sql` run only on
+- **DDL changed, nothing happens:** `00_create_airflow_database.sql` and `01_create_schemas_and_tables.sql` run only on
   an empty volume. Reset dev.
-- **A Meltano plugin added or changed in `meltano.yml`, the run does not see it:** `meltano install` in the dev
-  container. In dev the plugins live in the `dw-dev_meltano-plugins` volume, not in the repo: their venvs hold linux
-  symlinks that Windows and OneDrive cannot read, and that broke the image build when they were in
-  `meltano/.meltano`.
-- **`meltano add extractor tap-csv` fails with `Utility 'extractor' is not known`:** Meltano 4 takes the type as an
-  option: `meltano add --plugin-type extractor tap-csv`. Then pin `pip_url` to a version in `meltano.yml`.
 - **Never `down -v` on prod:** it deletes the database.
 - **CSV empty in the container:** a cloud-only OneDrive file. **Always keep on this device**.
 - **Excel query shows "no visible columns":** wrong credentials in Power Query, not a database problem.
