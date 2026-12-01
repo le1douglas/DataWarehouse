@@ -1,60 +1,53 @@
-# the pipeline: airflow, meltano and dbt. paths are relative to the repo root, the build context
+# the pipeline: airflow and dbt. paths are relative to the repo root, the build context
 # three stages (docs/DEV_CONTAINER.md):
-# - venvs: airflow, dbt and meltano, each in its own venv. only their requirements files, so a change to a model or a
-#   dag does not rebuild it
-# - runtime: venvs plus the projects, the dbt packages and the meltano plugins. prod runs it, dev mounts the repo on top
+# - venvs: airflow and dbt, each in its own venv. only their requirements files, so a change to a model or a dag does
+#   not rebuild it
+# - runtime: venvs plus the projects and the dbt packages. prod runs it, dev mounts the repo on top
 # - dev: venvs plus the apps' venvs, the dev tools and psql. the dev container only
 
-# the same base as the other images, so the meltano plugins' venvs find their python at the same path in dev
+# the same base as the other images
 FROM python:3.14-slim AS venvs
 
-# git: for dbt packages and meltano plugins installed from a git url
+# git: the dev container's, and dbt deps for a package from a git url
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
 
-# one venv each: airflow's constraints would otherwise force their versions on dbt and meltano
+# one venv each: airflow's constraints would otherwise force their versions on dbt
 COPY docker/pipeline/requirements-airflow.txt /tmp/requirements/airflow.txt
 COPY docker/pipeline/requirements-dbt.txt /tmp/requirements/dbt.txt
-COPY docker/pipeline/requirements-meltano.txt /tmp/requirements/meltano.txt
-RUN for venv in airflow dbt meltano; do \
+RUN for venv in airflow dbt; do \
         python -m venv /opt/venvs/$venv \
         && /opt/venvs/$venv/bin/pip install --no-cache-dir -r /tmp/requirements/$venv.txt || exit 1; \
     done \
     && rm -rf /tmp/requirements
 
-# airflow, dbt and meltano from any folder, each with the python of its own venv
-ENV PATH=/opt/venvs/airflow/bin:/opt/venvs/dbt/bin:/opt/venvs/meltano/bin:$PATH \
+# airflow and dbt from any folder, each with the python of its own venv
+ENV PATH=/opt/venvs/airflow/bin:/opt/venvs/dbt/bin:$PATH \
     AIRFLOW_HOME=/opt/airflow \
     DBT_PROJECT_DIR=/usr/app/data_build_tool \
     DBT_PROFILES_DIR=/usr/app/data_build_tool \
-    MELTANO_PROJECT_ROOT=/usr/app/meltano \
-    MELTANO_SEND_ANONYMOUS_USAGE_STATS=false \
     PYTHONUNBUFFERED=1
 
 FROM venvs AS runtime
 
 # at the paths the repo is mounted at in dev, so the mount hides them
 COPY data_build_tool/ /usr/app/data_build_tool/
-COPY meltano/ /usr/app/meltano/
 COPY airflow/ /usr/app/airflow/
 
 # - dbt parse checks the project, so a release that does not parse never becomes an image. it connects to nothing,
 #   but the profile needs every env var: placeholders, for this command only
 # - airflow's manifest is not this one: airflow-init writes it on every up
-# - meltano install writes a sqlite system database without MELTANO_DATABASE_URI: removed, the container uses postgres
 RUN dbt deps \
     && DBT_HOST=build DBT_PORT=0 DBT_DBNAME=build DBT_USER=build DBT_ENV_SECRET_PASSWORD=build TZ=Europe/Amsterdam \
-        dbt parse \
-    && meltano install \
-    && rm /usr/app/meltano/.meltano/meltano.db
+        dbt parse
 
 WORKDIR /usr/app
 
 # compose gives the component, such as "scheduler" or "api-server"
 ENTRYPOINT ["airflow"]
 
-# dev: the dev container, from venvs, so airflow, dbt and meltano are runtime's exact build
+# dev: the dev container, from venvs, so airflow and dbt are runtime's exact build
 # - not from runtime: the repo mount hides its projects, and a change to a model would rebuild this stage
 # - node, Claude Code and pwsh come from the features of .devcontainer/dev/devcontainer.json
 FROM venvs AS dev

@@ -58,15 +58,19 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
 CREATE SCHEMA IF NOT EXISTS dw_control;
 
 -- the current state of each load (landed, accepted or refused, published or failed):
--- - written only by airflow (load_datasets.py), read by dbt
+-- - written only by airflow (load_dataset.py), read by dbt
 -- - no history: airflow's run history and bronze keep it
 -- - no constraints: airflow inserts each load_id once
 -- - source is the dataset
+-- - uri: where the load came from, such as file:///user_files/webapps/... null for the meltano loads
+-- - content_hash: the sha256 of what arrived, such as a file's bytes. null for the meltano loads
 CREATE TABLE IF NOT EXISTS dw_control.ctl_loads (
     load_id UUID NOT NULL,
     source TEXT NOT NULL,
     state TEXT NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    uri TEXT,
+    content_hash TEXT
 );
 
 

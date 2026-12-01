@@ -2,12 +2,8 @@
 *
 !airflow
 !data_build_tool
-!meltano
 !docker/pipeline/requirements*.txt
 # for the dev stage's venvs only
 !docker/webapps/requirements-webapps.txt
 
-# the image installs its own plugins. output is meltano's own folder of run output
-meltano/.meltano
-meltano/output
 **/__pycache__

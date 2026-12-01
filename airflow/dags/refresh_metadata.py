@@ -14,7 +14,7 @@ from utils.dbt_task_group import dbt_task_group
 # - a key whose test fails, or whose table does not exist yet, stays missing and fails the task, after the others
 _KEY_TESTS = "test_name:primary_key test_name:unique_key test_name:foreign_key"
 
-# the loads' publish pool (load_datasets.py), so this dag never builds or alters a gold table during a publish
+# the loads' publish pool (load_dataset.py), so this dag never builds or alters a gold table during a publish
 _PUBLISH_POOL = "publish"
 
 

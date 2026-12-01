@@ -1,3 +1,0 @@
-# the plugins' versions are in meltano.yml
-# postgres: the driver for meltano's system database
-meltano[postgres]==4.4.1

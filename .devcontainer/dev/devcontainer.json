@@ -35,7 +35,7 @@
         "sqlfluff.vscode-sqlfluff",
         // the entity relationship diagram of the dbt models
         "datnguye.dbterd-vscode",
-        // meltano.yml
+        // compose files and dbt's yml
         "redhat.vscode-yaml",
         // the database in a sidebar. backup and restore use the dev stage's pg_dump and pg_restore
         "cweijan.vscode-postgresql-client2",
@@ -78,10 +78,6 @@
         "sqlfluff.linter.diagnosticSeverity": "hint",
         "[jinja-sql]": {
           "editor.defaultFormatter": "sqlfluff.vscode-sqlfluff"
-        },
-        // meltano.yml's schema, at the version in requirements-meltano.txt: change both together
-        "yaml.schemas": {
-          "https://raw.githubusercontent.com/meltano/meltano/v4.4.1/src/meltano/schemas/meltano.schema.json": "meltano/meltano.yml"
         }
       }
     }

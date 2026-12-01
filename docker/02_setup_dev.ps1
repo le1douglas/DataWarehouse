@@ -1,4 +1,4 @@
-# dev setup: builds the images, starts the stack, installs the meltano plugins and builds every relation
+# dev setup: builds the images, starts the stack and builds every relation
 # - safe to run again, and needed again after a seed or a model changes. silver keeps what it holds
 # - not during a load: up can recreate the scheduler and refreshes airflow's manifest, and the build touches silver
 # - loads nothing: start a load dag in airflow (docs/INSTALLATION_GUIDE_DOCKER.md)
@@ -21,11 +21,6 @@ try {
     Assert-Ok 'the build'
 
     Start-Warehouse $dev
-
-    # dev's plugins are in a volume (docker/compose.dev.yaml): the repo mount hides the image's
-    Write-Host 'installing the meltano plugins'
-    & docker @dev exec -T airflow-scheduler meltano install
-    Assert-Ok 'meltano install'
 
     Invoke-SetupBuild $dev
 

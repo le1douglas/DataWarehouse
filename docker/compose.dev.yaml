@@ -31,9 +31,6 @@ services:
   airflow-scheduler:
     volumes:
       - ..:/usr/app
-      # meltano's plugins, in a volume: their venvs hold linux symlinks that windows and OneDrive cannot read
-      # - filled from the image when new, updated by meltano install, shared with the dev container
-      - meltano-plugins:/usr/app/meltano/.meltano
     environment:
       <<: *dbt_packages_env
 
@@ -56,7 +53,6 @@ services:
     volumes:
       - ..:/usr/app
       - dbt-state:/dbt-state
-      - meltano-plugins:/usr/app/meltano/.meltano
       # the paths of the x-*-mount anchors in compose.yaml
       # - the user files whole, writable: a file placed by hand, an export of the webapps
       - ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}:/user_files
@@ -88,14 +84,7 @@ services:
       DBT_TARGET_PATH: /dbt-state/${RELEASE}/interactive/target
       DBT_LOG_PATH: /dbt-state/${RELEASE}/interactive/logs
       DBT_METADATA_EXPORT_DIR: /dbt-state/metadata-export
-      # meltano
-      MELTANO_DATABASE_URI: postgresql+psycopg://${POSTGRES_USER}@postgres:5432/meltano
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      TARGET_POSTGRES_HOST: postgres
-      TARGET_POSTGRES_PORT: "5432"
-      TARGET_POSTGRES_DATABASE: ${POSTGRES_DB}
-      TARGET_POSTGRES_USER: ${POSTGRES_USER}
-      TARGET_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # the mounts (x-*-mount in compose.yaml)
       USER_FILES_MOUNT: /user_files
       WORK_IN_PROGRESS_MOUNT: /work_in_progress
       # webapps
@@ -105,7 +94,8 @@ services:
       POSTGRESQL_USER: ${POSTGRES_USER}
       POSTGRESQL_PASSWORD: ${POSTGRES_PASSWORD}
       WATCHFILES_FORCE_POLLING: "true"
-      # psql: a bare "psql" reaches the warehouse. the password is PGPASSWORD above
+      # psql: a bare "psql" reaches the warehouse
+      PGPASSWORD: ${POSTGRES_PASSWORD}
       PGHOST: postgres
       PGPORT: "5432"
       PGDATABASE: ${POSTGRES_DB}
@@ -117,5 +107,4 @@ services:
     profiles: ["dev"] # not started by up
 
 volumes:
-  meltano-plugins:
   claude-config:

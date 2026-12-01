@@ -3,7 +3,7 @@ x-timezone: &timezone Europe/Amsterdam
 
 # each mount path is written only here: the anchor is both the mount target and the env var the code reads
 # - user files: USER_FILES_DIR, the windows folder of every file a person or a program hands on, one subfolder per
-#   source and kind of data: webapps (its exports), plants_batches. meltano.yml loads from it
+#   source and kind of data: webapps (its exports), plants_batches. the load dag loads from it
 x-user-files-mount: &user_files_mount /user_files
 # - work in progress: a volume, so a program's unfinished work survives run --rm, and dev and prod each have their own
 x-work-in-progress-mount: &work_in_progress_mount /work_in_progress
@@ -50,6 +50,7 @@ x-dbt-env: &dbt_env
   # overwrites what another reads. the roles:
   # - airflow-manifest: the dags are drawn from it. written by airflow-init on every up and by refresh_metadata
   # - setup-build: the setup scripts' build
+  # - load: the load dag's dbt builds, one load at a time (load_dataset.py)
   # - interactive: any dbt command that names no target, such as yours or dbt Power User's
   # cosmos tasks write into their own temporary copy of the project (dbt_task_group.py)
   DBT_STATE_DIR: /dbt-state/${RELEASE}
@@ -93,7 +94,6 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
       - ../postgres/00_create_airflow_database.sql:/docker-entrypoint-initdb.d/00_create_airflow_database.sql:ro
-      - ../postgres/00_create_meltano_database.sql:/docker-entrypoint-initdb.d/00_create_meltano_database.sql:ro
       - ../postgres/01_create_schemas_and_tables.sql:/docker-entrypoint-initdb.d/01_create_schemas_and_tables.sql:ro
       # prod writes a dump here, dev restores it. ignored by git. a convenience for dev, not prod's backups
       - ../postgres/dumps:/dumps
@@ -111,7 +111,7 @@ services:
     <<: *airflow
     environment:
       <<: [*airflow_env, *dbt_env]
-    # - the publish pool, one slot (load_datasets.py). pools set creates or updates it
+    # - the publish pool, one slot (load_dataset.py). pools set creates or updates it
     # - dev's dbt packages, kept in the volume (compose.dev.yaml); prod has them in the image
     # - airflow's manifest, before the other components start, so no dag starts without it. it can change a running
     #   load's dag: never up during a load
@@ -143,24 +143,17 @@ services:
     environment:
       <<: [*airflow_env, *dbt_env]
 
-  # runs every task itself (LocalExecutor), so it is the only component that needs meltano and the user files
+  # runs every task itself (LocalExecutor), so it is the only component that needs the user files
   airflow-scheduler:
     <<: *airflow
     command: ["scheduler"]
     environment:
       <<: [*airflow_env, *dbt_env]
-      # in postgres, not the default sqlite file. the password is PGPASSWORD (x-airflow-env)
-      MELTANO_DATABASE_URI: postgresql+psycopg://${POSTGRES_USER}@postgres:5432/meltano
-      TARGET_POSTGRES_HOST: *postgres_host
-      TARGET_POSTGRES_PORT: *postgres_port
-      TARGET_POSTGRES_DATABASE: *postgres_db
-      TARGET_POSTGRES_USER: *postgres_user
-      TARGET_POSTGRES_PASSWORD: *postgres_password
       USER_FILES_MOUNT: *user_files_mount
     volumes:
       - airflow-logs:/opt/airflow/logs
       - dbt-state:/dbt-state
-      # every writer's subfolder, read only, so meltano never changes a file. long form: an anchor cannot go inside the
+      # every writer's subfolder, read only, so a load never changes a file. long form: an anchor cannot go inside the
       # short one's string
       - type: bind
         source: ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}
