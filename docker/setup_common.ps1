@@ -52,7 +52,7 @@ function Invoke-SetupBuild([string[]]$Compose) {
     Assert-Ok 'dbt debug'
 
     # the setup selector (data_build_tool/selectors.yml): silver and gold are created empty, or keep what they hold
-    # - its own target, setup-build, so it never writes airflow's manifest
+    # - its own target, setup-build, so it never writes another role's folder
     # - it builds what a load builds: never during a load
     # - single quotes leave the variables to bash, in the container
     Write-Host 'building the seeds, every model and elementary'

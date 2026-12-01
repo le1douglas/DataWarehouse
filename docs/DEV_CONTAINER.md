@@ -16,7 +16,7 @@ The new-database problems in `docs/REMINDERS.md` were worked around once in dev,
 1. ~~**Rename the pipeline image.**~~ Done. `git mv docker/airflow docker/pipeline`, and the image `airflow:${RELEASE}` becomes
    `pipeline:${RELEASE}`. The `airflow-*` service names stay: each one is an Airflow component. Places that name the
    folder: `compose.yaml`, the Dockerfile's `COPY` lines and its `.dockerignore`, `docker/dev/Dockerfile`, the comments
-   of the requirements files, `devcontainer.json`, the DAG comments (`setup_warehouse.py`, `utils/dbt_task_group.py`,
+   of the requirements files, `devcontainer.json`, the DAG comments (`setup_warehouse.py`, the dbt task group helper,
    `utils/gold_keys.py`), `02_setup_dev.ps1` and `03_setup_prod.ps1`, `docs/INSTALLATION_GUIDE_DOCKER.md`.
    - Prod: its release (`v0.6.1-alpha`) is from before Airflow, so it never had an `airflow:` image. It gets `pipeline:`
      with its first Airflow release.
@@ -46,16 +46,16 @@ The new-database problems in `docs/REMINDERS.md` were worked around once in dev,
      - `dbt --version` and `meltano --version` match the scheduler's; `psql --version` matches the server's major.
      - `airflow dags list` reaches dev's Airflow database; `pytest` passes.
      - Dev still picks up changes live: an edited DAG shows in the UI without a rebuild; a new dbt model gets its task
-       after `dbt parse` in the dev container; Cosmos tasks running at once do not share the `dbt-state` volume's
+       after `dbt parse` in the dev container; dbt tasks running at once do not share the `dbt-state` volume's
        `target` and `logs`.
      - One load ends `published`.
-   - Passed 2026-11-16. Not checked on its own: Cosmos tasks running at once keeping their own `target` and `logs`
+   - Passed 2026-11-16. Not checked on its own: dbt tasks running at once keeping their own `target` and `logs`
      (the scheduler's image did not change in this step).
 5. ~~**Write the apps' contract as exposures.**~~ Done, for the one reader there is: the web apps read no model yet, so
    the exposure is the Excel daily sheet (`excel_journal_entries_daily`, on `fct_journal_entries__daily`).
    The rule is in `docs/CODING_STANDARDS.md`: a reader that starts reading a model adds it to its exposure.
    - Check: `dbt ls --select +exposure:excel_journal_entries_daily` lists what the sheet reads; dbt parses. Passed
-     2026-11-16. Exposures are not built, so `dbt build` and the DAGs (Cosmos draws only nodes) are unaffected.
+     2026-11-16. Exposures are not built, so `dbt build` and the DAGs are unaffected.
 6. ~~**Give dev and prod their own user files folders.**~~ Done: `user_files_dev` and `user_files_prod` in the repo
    root, one subfolder per source and kind of data (`webapps`, `plants_batches`), since 2026-11-27. They replace the input and output folders
    (`user_input_*`, `user_output_*`): one program's output is another's input. Passed 2026-11-16, with the old folders:
@@ -136,8 +136,8 @@ flowchart LR
 ## 2. Pipeline: orchestrator and tools in one image
 
 Airflow runs with the **LocalExecutor**: the scheduler runs every task itself, as a child process. There is one machine,
-the volumes are small, and Cosmos makes one task per dbt model, so a container per task would cost a container start per
-model. So the tools a task calls live in the scheduler's image.
+the volumes are small, and a container per task would cost a container start per task. So the tools a task calls live
+in the scheduler's image.
 
 Inside that image each tool has **its own venv** under `/opt/venvs/`. Airflow installs against its constraints file,
 which would otherwise force its versions on dbt and Meltano. Meltano then keeps one venv per plugin under `.meltano/`.
@@ -283,7 +283,7 @@ the difference between the two environments is visible in two small files.
 | `pgdata` | both | the database | `/var/lib/postgresql` |
 | `work-in-progress` | both | what a program has not finished yet, one subfolder per program | `/work_in_progress` |
 | `airflow-logs` | both | the task logs, written by the scheduler, read by the UI | `/opt/airflow/logs` |
-| `dbt-state` | both | what dbt writes, one folder per role, each a target and logs: in `<RELEASE>/`, `airflow-manifest` (the manifest the DAGs are drawn from, written by `airflow-init` and `refresh_metadata`), `setup-build`, `interactive`, and dev's `packages`; `metadata-export`, shared by the releases (`x-dbt-env` in `docker/compose.yaml`) | `/dbt-state` |
+| `dbt-state` | both | what dbt writes, one folder per role, each a target and logs: in `<RELEASE>/`, `setup-build`, `load`, `refresh-metadata`, `interactive`, and dev's `packages`; `metadata-export`, shared by the releases (`x-dbt-env` in `docker/compose.yaml`) | `/dbt-state` |
 | `meltano-plugins` | dev | the plugin venvs, shared by the scheduler and the dev container | `meltano/.meltano` |
 | `claude-config` | dev | Claude Code's login, settings, skills, memory | `/claude-config` |
 

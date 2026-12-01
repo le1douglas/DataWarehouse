@@ -82,9 +82,7 @@ From a new Windows 11 PC to a running dev and prod stack, with Excel and VS Code
 - `powershell -ExecutionPolicy Bypass -File docker\02_setup_dev.ps1`
   - Builds the `pipeline`, `webapps` and `dev` images, starts postgres, creates the `airflow` database when it is
     missing, starts Airflow and the web app, runs `dbt debug` in the Airflow scheduler, and ends with the setup build. `airflow-init`, started by
-    `up` before the other Airflow components, installs the dbt packages and refreshes Airflow's manifest, which
-    `refresh_metadata`'s gold tasks are drawn from (`airflow/dags/utils/dbt_task_group.py`), into
-    `/dbt-state/dev/airflow-manifest` (see **Daily workflow**)
+    `up` before the other Airflow components, installs the dbt packages into `/dbt-state/dev/packages`
   - First run takes a few minutes; safe to run again; stops at the first failing step
   - Ends with `dev setup done`
 
@@ -104,8 +102,8 @@ From a new Windows 11 PC to a running dev and prod stack, with Excel and VS Code
 - `docker volume ls` → `dw-dev_pgdata`, `dw-dev_dbt-state` (what dbt writes, and dev's dbt packages, not in the repo
   folder), `dw-dev_airflow-logs`, `dw-dev_work-in-progress` (the web app's unfinished walks)
 - `docker exec dw-dev-airflow-scheduler-1 ls /dbt-state /dbt-state/dev` → `dev` (and `metadata-export` once
-  `refresh_metadata` has run); `airflow-manifest`, `interactive`, `packages`, `setup-build` (and `load` once a load
-  has run)
+  `refresh_metadata` has run); `interactive`, `packages`, `setup-build` (and `load` once a load has run,
+  `refresh-metadata` once `refresh_metadata` has run)
 - `docker exec dw-dev-postgres-1 psql -U postgres -d DataWarehouse -c "\dn dw_*"` → `dw_bronze`, `dw_control`,
   `dw_elementary`, `dw_gold`, `dw_seeds` and `dw_silver`: the script's last step, `dbt build --selector setup`, built
   the seeds, every model (silver and gold empty) and Elementary's tables. The database is ready for its first loads,
@@ -121,8 +119,7 @@ From a new Windows 11 PC to a running dev and prod stack, with Excel and VS Code
     repo back. The `pipeline` image holds Airflow, the DAGs, dbt, its project and the dbt packages; its build runs
     `dbt parse` to check the project
   - Images of `RELEASE` that exist are not rebuilt
-  - Starts postgres, creates the `airflow` database when it is missing, starts Airflow and the web app (`airflow-init`
-    refreshes Airflow's manifest into `/dbt-state/<RELEASE>/airflow-manifest` of `dw-prod_dbt-state`), runs `dbt debug`
+  - Starts postgres, creates the `airflow` database when it is missing, starts Airflow and the web app, runs `dbt debug`
     in the Airflow scheduler, and ends with the setup build
   - Safe to run again; stops at the first failing step
   - Ends with `prod setup done, on <RELEASE>`
@@ -207,23 +204,19 @@ Setup is done.
 - Never while a load runs: it builds staging, silver and gold, as a load does
 - Before an OpenMetadata ingestion, or before a new Excel or Power BI model: trigger the DAG `refresh_metadata`. It
   adds gold's primary, unique and foreign keys, which these tools read and a build of gold drops. A key whose table
-  is not built yet fails the run, after the others are added. It writes to `/dbt-state/metadata-export`
+  is not built yet fails the run, after the others are added. Its gold build writes to
+  `/dbt-state/<RELEASE>/refresh-metadata`, its key tests to `/dbt-state/metadata-export`
 
-**Refresh Airflow's manifest**
+**What dbt writes**
 
-- `refresh_metadata`'s gold tasks are drawn from Airflow's manifest, in `/dbt-state/<RELEASE>/airflow-manifest` of the
-  `dbt-state` volume, not from the dbt project: a new, renamed or removed gold model or test reaches them only when it
-  is refreshed
-- The load DAG does not use it: its `dbt build` reads the project, so a changed model or test reaches its next run at
-  once. Never change one while a load runs
-- Refreshed by `airflow-init` on every `up`, so by `02_setup_dev.ps1` and `03_setup_prod.ps1` too. In the dev
-  container, without an `up`:
-  `dbt parse --target-path $DBT_STATE_DIR/airflow-manifest/target --log-path $DBT_STATE_DIR/airflow-manifest/logs`
-- No `up` while a load runs: it can recreate the scheduler under the load. No other dbt command writes the manifest:
-  your commands and dbt Power User write to `interactive`, the setup build to `setup-build`, the load DAG to `load`
+- The DAGs' `dbt build`s read the project itself, so a new or changed model or test reaches their next run at once.
+  Never change one while a load runs
+- Each role writes its own folder of the `dbt-state` volume: your commands and dbt Power User to `interactive`, the
+  setup build to `setup-build`, the load DAG to `load`, `refresh_metadata` to `refresh-metadata` and `metadata-export`
+- No `up` while a load runs: it can recreate the scheduler under the load
 - The ERD of the dev container (dbterd) reads `/dbt-state/metadata-export`. To draw the current project:
   `dbt docs generate --target-path $DBT_METADATA_EXPORT_DIR/target --log-path $DBT_METADATA_EXPORT_DIR/logs`
-- Each prod release has its own folder, `/dbt-state/<RELEASE>`, so a rollback finds its manifest unchanged. Old ones
+- Each prod release has its own folder, `/dbt-state/<RELEASE>`, so a rollback finds its folders unchanged. Old ones
   are not removed by anything: once a release is not coming back,
   `docker compose -f docker/compose.yaml -f docker/compose.prod.yaml --env-file docker/.env.prod exec airflow-scheduler rm -r /dbt-state/<old RELEASE>`
 
@@ -323,11 +316,6 @@ All in the dev container, from `/usr/app`:
   blocks nothing else: other files load as usual.
 - **A good file is refused with `could not translate host name "postgres"`, or another connection error:** postgres
   was recreated during the run (see the compose pitfall below). The audit has no retries: trigger the DAG again.
-- **No `refresh_metadata` in the Airflow UI, an import error about `manifest.json`:** Airflow's manifest is missing:
-  `airflow-init` failed, or the release's folder is new. Look at the `airflow-init` container's log, then run
-  `02_setup_dev.ps1` (or `03_setup_prod.ps1`) again.
-- **A new gold model or test has no task in `refresh_metadata`:** Airflow's manifest is from before it. Refresh it (see
-  **Daily workflow**); in prod it comes with the next release.
 - **`03_setup_prod.ps1` stops with `uncommitted changes`:** commit or stash, then run it again.
 - **Port 5432 already in use:** a PostgreSQL installed on Windows (old setup). Stop it: `Get-Service *postgres*`,
   then `Stop-Service <name>` and set it to **Manual** in Services.
@@ -340,7 +328,7 @@ All in the dev container, from `/usr/app`:
   ```
 
   - Without the two `--profile`, `down` leaves the job and dev containers running on the old network
-  - Also deletes the `airflow` database (every DAG run) and everything in `dbt-state` (dbt packages, Airflow's manifest, the other roles' folders): the setup script makes them again, and builds the seeds, every model and
+  - Also deletes the `airflow` database (every DAG run) and everything in `dbt-state` (dbt packages, every role's folder): the setup script makes them again, and builds the seeds, every model and
     Elementary's tables before the first load
   - Not `down -v`: it would also delete `dw-dev_claude-config`, Claude Code's login, settings and memory
 - **Password changed in `.env`, login fails:** the password is applied only when the volume is created. Either

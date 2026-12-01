@@ -38,7 +38,7 @@ x-airflow-env: &airflow_env
   # no login: whoever opens the page is admin, so the port is published on localhost only (airflow-api-server)
   AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
 
-# dbt's connection (profiles.yml) and folders, for every airflow component that runs dbt or reads its manifest
+# dbt's connection (profiles.yml) and folders, for every airflow component that runs dbt
 # - the profile needs every connection value, even for a dbt parse, which does not connect
 x-dbt-env: &dbt_env
   DBT_HOST: *postgres_host
@@ -48,11 +48,10 @@ x-dbt-env: &dbt_env
   DBT_ENV_SECRET_PASSWORD: *postgres_password
   # what dbt writes: one folder per release, so a rollback finds its own unchanged, and per role, so no dbt command
   # overwrites what another reads. the roles:
-  # - airflow-manifest: the dags are drawn from it. written by airflow-init on every up and by refresh_metadata
   # - setup-build: the setup scripts' build
   # - load: the load dag's dbt builds, one load at a time (load_dataset.py)
+  # - refresh-metadata: refresh_metadata's gold build, one run at a time
   # - interactive: any dbt command that names no target, such as yours or dbt Power User's
-  # cosmos tasks write into their own temporary copy of the project (dbt_task_group.py)
   DBT_STATE_DIR: /dbt-state/${RELEASE}
   DBT_TARGET_PATH: /dbt-state/${RELEASE}/interactive/target
   DBT_LOG_PATH: /dbt-state/${RELEASE}/interactive/logs
@@ -113,16 +112,13 @@ services:
       <<: [*airflow_env, *dbt_env]
     # - the publish pool, one slot (load_dataset.py). pools set creates or updates it
     # - dev's dbt packages, kept in the volume (compose.dev.yaml); prod has them in the image
-    # - airflow's manifest, before the other components start, so no dag starts without it. it can change a running
-    #   load's dag: never up during a load
     # - $$ leaves the variables to bash
     entrypoint: ["bash", "-c"]
     command:
       - >-
         airflow db migrate
         && airflow pools set publish 1 "one publish to silver and gold at a time"
-        && { [ -z "$$DBT_PACKAGES_INSTALL_PATH" ] || dbt deps --log-path $$DBT_STATE_DIR/airflow-manifest/logs; }
-        && dbt parse --target-path $$DBT_STATE_DIR/airflow-manifest/target --log-path $$DBT_STATE_DIR/airflow-manifest/logs
+        && { [ -z "$$DBT_PACKAGES_INSTALL_PATH" ] || dbt deps; }
     depends_on:
       postgres:
         condition: service_healthy
@@ -136,12 +132,10 @@ services:
     ports:
       - "127.0.0.1:${AIRFLOW_PORT:?set AIRFLOW_PORT in the env file}:8080"
 
-  # reads the dag files. cosmos draws the dbt tasks here, from airflow's manifest, so it needs dbt's env vars
+  # reads the dag files
   airflow-dag-processor:
     <<: *airflow
     command: ["dag-processor"]
-    environment:
-      <<: [*airflow_env, *dbt_env]
 
   # runs every task itself (LocalExecutor), so it is the only component that needs the user files
   airflow-scheduler:

@@ -1,6 +1,6 @@
 # dev setup: builds the images, starts the stack and builds every relation
 # - safe to run again, and needed again after a seed or a model changes. silver keeps what it holds
-# - not during a load: up can recreate the scheduler and refreshes airflow's manifest, and the build touches silver
+# - not during a load: up can recreate the scheduler, and the build touches silver
 # - loads nothing: start a load dag in airflow (docs/INSTALLATION_GUIDE_DOCKER.md)
 # needs the env file (01_setup_env.ps1) and Docker Desktop running. from the repo root:
 #   powershell -ExecutionPolicy Bypass -File docker\02_setup_dev.ps1

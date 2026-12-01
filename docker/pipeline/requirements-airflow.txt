@@ -6,8 +6,6 @@
 apache-airflow[postgres]==3.4.0
 # BashOperator. its version comes from the constraints file
 apache-airflow-providers-standard
-# not in the constraints file, so pinned here. without dbt: cosmos runs the dbt venv's
-astronomer-cosmos==1.16.0
 # the csv loader of the load DAGs. their versions come from the constraints file
 # - pandas: reads the file, every value as text
 # - psycopg 3: writes ctl_loads and bronze. airflow's metadata connection keeps psycopg2

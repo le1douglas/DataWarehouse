@@ -21,12 +21,9 @@ services:
     environment:
       <<: *dbt_packages_env
 
-  # a new or changed model shows only once airflow's manifest is refreshed (docs/INSTALLATION_GUIDE_DOCKER.md)
   airflow-dag-processor:
     volumes:
       - ..:/usr/app
-    environment:
-      <<: *dbt_packages_env
 
   airflow-scheduler:
     volumes:

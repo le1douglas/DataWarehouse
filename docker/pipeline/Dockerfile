@@ -37,7 +37,6 @@ COPY airflow/ /usr/app/airflow/
 
 # - dbt parse checks the project, so a release that does not parse never becomes an image. it connects to nothing,
 #   but the profile needs every env var: placeholders, for this command only
-# - airflow's manifest is not this one: airflow-init writes it on every up
 RUN dbt deps \
     && DBT_HOST=build DBT_PORT=0 DBT_DBNAME=build DBT_USER=build DBT_ENV_SECRET_PASSWORD=build TZ=Europe/Amsterdam \
         dbt parse

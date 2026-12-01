@@ -208,7 +208,7 @@ flowchart LR
 - Each silver table is an Airflow asset. Gold runs when its silver assets change, not inside every load.
 - Sources run in parallel; one source never runs two loads at once. Models shared by sources (a fact joining two
   silver tables) run in the downstream DAG, so two loads never build them at the same time.
-- Cosmos renders the dbt runs as tasks: one task group for the audit, one for publish.
+- The dbt runs are one task each: one `dbt build` for the audit, one for publish.
 
 ## 10. Warehouse
 
@@ -408,21 +408,15 @@ is the verdict: any failure, a failed test or an error of dbt, refuses the load,
 publish ends the load as `failed`, a fifth state, for a person to look at. `refused` and `failed` are written by the
 failing task's failure callback.
 
-**dbt runs through Cosmos**, not as plain BashOperator commands: `audit` and `publish` are Cosmos task groups
-(`airflow/dags/utils/dbt_task_group.py`), one Airflow task per dbt node, each a `dbt build` of that node
-and its tests, so the UI shows which model or test refused or failed the load. The tasks are drawn from the dbt
-manifest, not from `dbt ls`: Airflow's manifest, in `/dbt-state/<RELEASE>/airflow-manifest` of the `dbt-state`
-volume, written only by `airflow-init` on every `up`. Every other dbt command has a target of its own, so none
-rewrites it under a running load. A model added since the last refresh has no task. The failure
-callback is on every task of the group; the tasks after a failed one end `upstream_failed`, which runs no callback.
-The `publish` pool is taken per node, not per publish: two datasets' publishes can take turns between nodes, but never
-build the same node at once. Creating the relations is not a DAG: the setup scripts end with one plain
+**dbt runs as plain BashOperator commands**: `audit` and `publish` are one `dbt build` each, and which model or
+test refused or failed the load is in the task's log. Each reads the project itself, so a changed model reaches the
+next run at once, and writes to a target of its own. Creating the relations is not a DAG: the setup scripts end with one plain
 `dbt build --selector setup` (`selectors.yml`), the seeds, every model and Elementary's tables, without the data tests
 declared in staging's yml, which judge a load and are left to its audit. With no load open, staging is empty, so
 silver and gold are created empty: every relation exists before the first load, and the datasets load in any order (a
 first publish no longer needs another dataset's silver, such as `fct_journal_entries` reading `dim_plants_batches`).
-It builds what a load builds, so it never runs during one. One dbt process creates each schema once: Cosmos tasks
-starting at once on a new database raced to create the same schema.
+It builds what a load builds, so it never runs during one. One dbt process creates each schema once: dbt processes
+starting at once on a new database race to create the same schema.
 
 ```mermaid
 flowchart LR
@@ -473,7 +467,6 @@ flowchart LR
 | `slvr_<dataset>`: the accepted load | `macros/select_accepted_loads.sql` |
 | The load dag: no_open_load, ingest, landed, audit, accepted, publish, published | `airflow/dags/load_datasets.py` |
 | The setup build, its dbt selection, run by the setup scripts | `data_build_tool/selectors.yml`, `docker/02_setup_dev.ps1`, `docker/03_setup_prod.ps1` |
-| A dbt build as a Cosmos task group, drawn from the manifest | `airflow/dags/utils/dbt_task_group.py` |
 | Gold's keys, by hand, for its readers: every key test with dbt_constraints on, which adds every missing key | `airflow/dags/refresh_metadata.py` |
 | The `publish` pool | `airflow-init` in `docker/compose.yaml` |
 
