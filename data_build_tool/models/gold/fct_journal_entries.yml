@@ -2,7 +2,7 @@ models:
   - name: fct_journal_entries
     description: The journal entries, one row per position taken or skipped, with a key to each dimension and the
                 measures. Filter on reading_status, as a skipped or unreliable row has null measures.
-    # keys, constraints only through refresh_metadata:
+    # keys, constraints when their tests pass in a build:
     # - primary key: the business key. a position has one entry per day (staging), so it holds after truncation
     # - row_id unique, to trace a row back to silver
     data_tests:

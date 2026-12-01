@@ -90,7 +90,7 @@ The new-database problems in `docs/REMINDERS.md` were worked around once in dev,
        apart from ours, last on `PATH`, and a later release that starts using dbt-core would break until the pin moves.
        Not tested: a run against a server, which needs 7a.
      - The dbt files the ingestion reads have their place, in dev and prod alike: `/dbt-state/metadata-export` of the
-       `dbt-state` volume, written by `refresh_metadata` (2026-11-17). Still missing there: `catalog.json`
+       `dbt-state` volume, written by `refresh_gold` (2026-11-17). Still missing there: `catalog.json`
        (`docs/REMINDERS.md`).
      - Check, once decided: the DAG fills the catalog with the warehouse's tables and the dbt lineage.
 
@@ -283,7 +283,7 @@ the difference between the two environments is visible in two small files.
 | `pgdata` | both | the database | `/var/lib/postgresql` |
 | `work-in-progress` | both | what a program has not finished yet, one subfolder per program | `/work_in_progress` |
 | `airflow-logs` | both | the task logs, written by the scheduler, read by the UI | `/opt/airflow/logs` |
-| `dbt-state` | both | what dbt writes, one folder per role, each a target and logs: in `<RELEASE>/`, `setup-build`, `load`, `refresh-metadata`, `interactive`, and dev's `packages`; `metadata-export`, shared by the releases (`x-dbt-env` in `docker/compose.yaml`) | `/dbt-state` |
+| `dbt-state` | both | what dbt writes, one folder per role, each a target and logs: in `<RELEASE>/`, `setup-build`, `load`, `interactive`, and dev's `packages`; `metadata-export`, shared by the releases (`x-dbt-env` in `docker/compose.yaml`) | `/dbt-state` |
 | `meltano-plugins` | dev | the plugin venvs, shared by the scheduler and the dev container | `meltano/.meltano` |
 | `claude-config` | dev | Claude Code's login, settings, skills, memory | `/claude-config` |
 

@@ -50,12 +50,11 @@ x-dbt-env: &dbt_env
   # overwrites what another reads. the roles:
   # - setup-build: the setup scripts' build
   # - load: the load dag's dbt builds, one load at a time (load_dataset.py)
-  # - refresh-metadata: refresh_metadata's gold build, one run at a time
   # - interactive: any dbt command that names no target, such as yours or dbt Power User's
   DBT_STATE_DIR: /dbt-state/${RELEASE}
   DBT_TARGET_PATH: /dbt-state/${RELEASE}/interactive/target
   DBT_LOG_PATH: /dbt-state/${RELEASE}/interactive/logs
-  # outside the releases: it describes the database, which they share. written by refresh_metadata, read by
+  # outside the releases: it describes the database, which they share. written by refresh_gold's gold build, read by
   # OpenMetadata and the diagram
   DBT_METADATA_EXPORT_DIR: /dbt-state/metadata-export
 

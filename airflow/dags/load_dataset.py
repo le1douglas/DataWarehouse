@@ -16,7 +16,7 @@ from utils import ctl_loads, ingest_csv
 # the name gives the bronze table (brnz_<dataset>) and the dbt models (stg_, slvr_<dataset>)
 _DATASETS = ["journal_entries", "plants_batches"]
 
-# one slot, shared with refresh_metadata, so it never builds or alters a gold table during a publish. created by
+# one slot, shared with refresh_gold, so it never builds or alters a gold table during a publish. created by
 # airflow-init (docker/compose.yaml)
 _PUBLISH_POOL = "publish"
 
@@ -29,6 +29,9 @@ _DBT_FOLDERS = "--target-path $DBT_STATE_DIR/load/target --log-path $DBT_STATE_D
 # - rendered by airflow into the command, so the task's rendered template shows the uuid
 # - quoted, so yaml reads the uuid as text. not an f-string: the braces stay as written
 _DBT_LOAD_VAR = "--vars \"{load_id: '{{ ti.xcom_pull(task_ids='make_load_id') }}'}\""
+
+# the dbt_constraints tests, the only ones with these names: gold's keys
+_KEY_TESTS = "test_name:primary_key test_name:unique_key test_name:foreign_key"
 
 
 # a state write is a task of its own, retried: a database blip delays it, it does not leave the load open
@@ -114,6 +117,20 @@ def load_dataset():
     def failed(load_id: str) -> None:
         ctl_loads.record(load_id, "failed")
 
+    # gold's keys back after a failed publish: its dbt_constraints dropped the keys of each gold table it rebuilds,
+    # and adds back only those whose test ran and passed in it
+    # - on publish's outcome, not after failed: a failed state write does not skip it
+    # - one_failed also runs it after a refused load: gold is untouched, it adds nothing
+    # - dbt test builds nothing, so it drops no key. a key whose test fails stays missing and fails the task
+    # - the load's var and folder: the project parsed by audit is reused
+    restore_keys = BashOperator(
+        task_id="restore_keys",
+        bash_command=f"dbt test --select {_KEY_TESTS} {_DBT_LOAD_VAR} {_DBT_FOLDERS}",
+        cwd=os.environ["DBT_PROJECT_DIR"],
+        pool=_PUBLISH_POOL,
+        trigger_rule=TriggerRule.ONE_FAILED,
+    )
+
     # make_load_id first: ingest and every state write need the load_id
     # - refused also follows accepted: a load whose accepted could not be written is refused, not left open
     # - published stays a last task: when any step fails it is upstream_failed, so the run fails
@@ -121,7 +138,7 @@ def load_dataset():
     accepted_load = accepted(load_id)
     ingest(load_id) >> audit >> accepted_load >> publish >> published(load_id)
     [audit, accepted_load] >> refused(load_id)
-    publish >> failed(load_id)
+    publish >> [failed(load_id), restore_keys]
 
 
 load_dataset()

@@ -91,7 +91,7 @@ From a new Windows 11 PC to a running dev and prod stack, with Excel and VS Code
 - Docker Desktop → **Containers** → group `dw-dev` → `dw-dev-postgres-1`, `dw-dev-airflow-api-server-1`,
   `dw-dev-airflow-scheduler-1`, `dw-dev-airflow-dag-processor-1` running, `dw-dev-airflow-init-1` exited
 - Airflow UI at `http://localhost:8090` (`AIRFLOW_PORT` in `docker/.env`), no login: the DAGs
-  `load_dataset` and `refresh_metadata`, and **Admin** → **Pools** → `publish` with 1 slot
+  `load_dataset` and `refresh_gold`, and **Admin** → **Pools** → `publish` with 1 slot
 - `docker exec dw-dev-postgres-1 psql -U postgres -d DataWarehouse -c "SHOW timezone;"` → `Europe/Amsterdam`
 - `docker exec dw-dev-postgres-1 psql -U postgres -d DataWarehouse -c "SELECT now();"` → Amsterdam offset (`+01`
   winter, `+02` summer)
@@ -102,8 +102,7 @@ From a new Windows 11 PC to a running dev and prod stack, with Excel and VS Code
 - `docker volume ls` → `dw-dev_pgdata`, `dw-dev_dbt-state` (what dbt writes, and dev's dbt packages, not in the repo
   folder), `dw-dev_airflow-logs`, `dw-dev_work-in-progress` (the web app's unfinished walks)
 - `docker exec dw-dev-airflow-scheduler-1 ls /dbt-state /dbt-state/dev` → `dev` (and `metadata-export` once
-  `refresh_metadata` has run); `interactive`, `packages`, `setup-build` (and `load` once a load has run,
-  `refresh-metadata` once `refresh_metadata` has run)
+  `refresh_gold` has run); `interactive`, `packages`, `setup-build` (and `load` once a load has run)
 - `docker exec dw-dev-postgres-1 psql -U postgres -d DataWarehouse -c "\dn dw_*"` → `dw_bronze`, `dw_control`,
   `dw_elementary`, `dw_gold`, `dw_seeds` and `dw_silver`: the script's last step, `dbt build --selector setup`, built
   the seeds, every model (silver and gold empty) and Elementary's tables. The database is ready for its first loads,
@@ -202,17 +201,16 @@ Setup is done.
 - After a seed or a model changes: run the setup script again. In the dev container, `dbt build --selector setup`
   alone does the same. It adds nothing to silver, and rebuilds gold from it, so the facts take a changed seed at once
 - Never while a load runs: it builds staging, silver and gold, as a load does
-- Before an OpenMetadata ingestion, or before a new Excel or Power BI model: trigger the DAG `refresh_metadata`. It
-  adds gold's primary, unique and foreign keys, which these tools read and a build of gold drops. A key whose table
-  is not built yet fails the run, after the others are added. Its gold build writes to
-  `/dbt-state/<RELEASE>/refresh-metadata`, its key tests to `/dbt-state/metadata-export`
+- Before an OpenMetadata ingestion, or before a new Excel or Power BI model: trigger the DAG `refresh_gold`. It
+  rebuilds gold, which adds back its primary, unique and foreign keys. A key whose test fails stays missing and
+  fails the run, after the others are added. It writes to `/dbt-state/metadata-export`
 
 **What dbt writes**
 
 - The DAGs' `dbt build`s read the project itself, so a new or changed model or test reaches their next run at once.
   Never change one while a load runs
 - Each role writes its own folder of the `dbt-state` volume: your commands and dbt Power User to `interactive`, the
-  setup build to `setup-build`, the load DAG to `load`, `refresh_metadata` to `refresh-metadata` and `metadata-export`
+  setup build to `setup-build`, the load DAG to `load`, `refresh_gold` to `metadata-export`
 - No `up` while a load runs: it can recreate the scheduler under the load
 - The ERD of the dev container (dbterd) reads `/dbt-state/metadata-export`. To draw the current project:
   `dbt docs generate --target-path $DBT_METADATA_EXPORT_DIR/target --log-path $DBT_METADATA_EXPORT_DIR/logs`
@@ -248,7 +246,7 @@ Setup is done.
   - `audit`: `dbt build` of `stg_<dataset>`, which holds that load alone, and its data tests judge it. Which test
     refused it is in the task's log
   - `accepted`, `publish`: silver merges the load, then gold is built on it, in the `publish` pool (never at the
-    same time as `refresh_metadata`)
+    same time as `refresh_gold`)
   - `published`: the load is in silver and gold. `refused` and `failed` run instead when a step fails
 - The state of every load is one row in `dw_control.ctl_loads`, written only by the DAG:
   `select * from dw_control.ctl_loads order by load_id desc;`

@@ -1,8 +1,8 @@
 models:
   - name: dim_devices
     description: The measuring devices. Change a device in seed_devices.csv, not here.
-    # publishes ref_devices: its data tests are there. the key below becomes a constraint only through
-    # refresh_metadata
+    # publishes ref_devices: its data tests are there. the key below becomes a constraint when
+    # its test passes in a build
     columns:
       - name: device
         data_type: text

@@ -10,11 +10,12 @@ vars:
   timezone: "{{ env_var('TZ') }}"
   # failing rows elementary stores per data test: all of them, not the default 5
   test_sample_row_count: -1
-  # off in every dbt run: gold's key tests run as plain data tests, and no constraint is created
-  # - only the DAG refresh_metadata turns it on, adding every missing key whose test passes
-  # - a rebuilt table loses its keys, and the foreign keys pointing at it, until that DAG runs again
+  # on in every dbt run, the package's default, set here so it shows
+  # - before a build: drops the keys of each gold table it rebuilds, and the foreign keys pointing at it
+  # - after it: adds the key of each test that ran in that build, passed and is missing
+  # - a failed publish leaves keys missing: load_dataset's restore_keys adds them back
   # - nothing in the pipeline relies on the keys: they exist for OpenMetadata, Excel and Power BI
-  dbt_constraints_enabled: false
+  dbt_constraints_enabled: true
   # a value the source did not take on purpose. the same as NOT_AVAILABLE in
   # python/src/webapps/state/journal_entry_csv.py
   not_available: "n.a"
