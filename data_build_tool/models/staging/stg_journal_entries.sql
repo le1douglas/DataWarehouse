@@ -5,11 +5,11 @@
 -- date_time is taken with the offset the csv sends, such as +01:00: one without fails not_null
 -- anything else is an upstream fault and fails a data test
 with
-    -- the open load only (landed or accepted): there is at most one, so every data test judges it alone
-    select_open_load as (
+    -- the load airflow names only, so every data test judges it alone
+    select_load as (
         select *
         from {{ source("dw_bronze", "brnz_journal_entries") }}
-        where load_id in ({{ loads_in_state(["landed", "accepted"]) }})
+        where {{ is_selected_load() }}
     ),
 
     -- empty means null
@@ -31,7 +31,7 @@ with
             nullif(bench, '') as bench,
             -- free text: trimmed, null only when blank
             nullif(trim(remarks), '') as remarks
-        from select_open_load
+        from select_load
     ),
 
     -- spot to relative position, such as drip_left to front_left_up:

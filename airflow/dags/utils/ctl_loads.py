@@ -5,9 +5,6 @@ import os
 
 import psycopg
 
-# a load in one of these states is in staging
-_OPEN_STATES = ["landed", "accepted"]
-
 # the state a load must be in to move to each state after landed
 _PREVIOUS_STATE = {"accepted": "landed", "refused": "landed", "published": "accepted", "failed": "accepted"}
 
@@ -22,19 +19,6 @@ def connect() -> psycopg.Connection:
         user=os.environ["DBT_USER"],
         password=os.environ["DBT_ENV_SECRET_PASSWORD"],
     )
-
-
-def check_no_open_load(connection: psycopg.Connection, source: str) -> None:
-    # a load left open by an outage would sit in staging next to the new one, and the audit would judge both
-    # - silver would take both once the new one is accepted (select_accepted_loads)
-    # - a person ends it in ctl_loads (refused or failed), then the file is sent again
-    rows = connection.execute(
-        "select load_id::text, state from dw_control.ctl_loads where source = %s and state = any(%s) order by load_id",
-        (source, _OPEN_STATES),
-    ).fetchall()
-    if rows:
-        listed = ", ".join(f"{load_id} ({state})" for load_id, state in rows)
-        raise RuntimeError(f"{source} has an open load, end it in dw_control.ctl_loads first: {listed}")
 
 
 def record(load_id: str, state: str) -> int:

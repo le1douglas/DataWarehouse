@@ -99,10 +99,8 @@ def ingest(dataset: str, load_id: str, file_path: str) -> None:
     content_hash = hashlib.sha256(content).hexdigest()
 
     # a refusal is recorded in its own transaction, then fails the task: the reason is in its log
-    # - any other error (an open load, the database down, a bug) records nothing
+    # - any other error (the database down, a bug) records nothing
     with ctl_loads.connect() as connection:
-        # first: a load left open is not the file's fault, so the file is not refused
-        ctl_loads.check_no_open_load(connection, dataset)
         try:
             _refuse_seen(connection, content_hash)
             header, rows = _read_csv(content)

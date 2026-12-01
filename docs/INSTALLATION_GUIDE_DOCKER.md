@@ -312,15 +312,15 @@ All in the dev container, from `/usr/app`:
 - **Prod `up` fails with `pull access denied for pipeline` / `webapps`:** the images of `RELEASE` were not built: run `03_setup_prod.ps1`.
 - **`03_setup_prod.ps1` fails on `docker/pipeline/Dockerfile` not found:** `RELEASE` is a tag from before the pipeline image. Tag
   a release that has it.
-- **`ingest` fails with `has an open load`:** an earlier run stopped between a dbt step and its state write (a
-  database outage), and left its load `landed` or `accepted`. Look at it in `dw_control.ctl_loads`, end it by hand
-  (`update dw_control.ctl_loads set state = 'refused', updated_at = clock_timestamp() where load_id = '<load_id>';`,
-  or `'failed'` when its publish had started), then trigger the DAG again.
 - **`ingest` fails with `missing or not a file` or `outside the user files folder`:** `file_path` is relative to
   `USER_FILES_DIR`, without `/user_files/` in front, such as `plants_batches/plants_batches.csv`. Nothing is recorded:
   trigger the DAG again with the right path.
 - **`ingest` refuses with `the same file was loaded before`:** that content is already a load, listed with its state.
-  A file is sent again only after its load `failed`; a fixed file has new content.
+  A file is sent again only after its load `failed`; a fixed file has new content. A load listed `landed` or
+  `accepted` was left open by an earlier run that stopped between a dbt step and its state write (a database
+  outage): end it by hand (`update dw_control.ctl_loads set state = 'refused', updated_at = clock_timestamp() where
+  load_id = '<load_id>';`, or `'failed'` when its publish had started), then trigger the DAG again. An open load
+  blocks nothing else: other files load as usual.
 - **A good file is refused with `could not translate host name "postgres"`, or another connection error:** postgres
   was recreated during the run (see the compose pitfall below). The audit has no retries: trigger the DAG again.
 - **No `refresh_metadata` in the Airflow UI, an import error about `manifest.json`:** Airflow's manifest is missing:
@@ -351,7 +351,6 @@ All in the dev container, from `/usr/app`:
 - **CSV empty in the container:** a cloud-only OneDrive file. **Always keep on this device**.
 - **Excel query shows "no visible columns":** wrong credentials in Power Query, not a database problem.
   **Data Source Settings** → edit the credentials.
-- **`dbt run`:** use `dbt build`. `dbt run` on a view drops every view on top of it (`CASCADE`).
 - **`dbt_utils` not found in dev:** `dbt deps` in the dev container (or run `02_setup_dev.ps1`, section 4). The
   packages live in `/dbt-state/dev/packages` of the `dw-dev_dbt-state` volume, which starts empty.
 - **`dbt clean` in dev refuses the folders:** they are in `/dbt-state`, outside the project. Run

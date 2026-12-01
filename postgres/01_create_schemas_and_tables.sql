@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
 CREATE SCHEMA IF NOT EXISTS dw_control;
 
 -- the current state of each load (landed, accepted or refused, published or failed):
--- - written only by airflow (load_dataset.py), read by dbt
+-- - written and read only by airflow (load_dataset.py): dbt gets the load_id from airflow, never reads it
 -- - no history: airflow's run history and bronze keep it
 -- - no constraints: airflow inserts each load_id once
 -- - source is the dataset

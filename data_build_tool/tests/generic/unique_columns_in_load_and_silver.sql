@@ -4,7 +4,6 @@
     - rows of silver with the same unique_key are left out: the load replaces them
     - a null equals nothing, so it is left to not_null
     - silver is read from the graph, not ref: a ref would run the test after silver had replaced the rows
-    - before silver's table exists, only the load is checked
 #}
 {% test unique_columns_in_load_and_silver(model, columns) %}
     {# none while dbt parses: the test is a placeholder #}
@@ -23,20 +22,18 @@
         after_load as (
             select *
             from load_values
-            {% if relation is not none %}
-                union all
-                select kept.row_id {%- for column in columns %}, {{ column }} as value_{{ loop.index }} {%- endfor %}
-                from {{ relation }} as kept
-                where
-                    not exists (
-                        select
-                        from {{ model }} as replacing
-                        where
-                            {%- for column in unique_key %}
-                                {{ "and " if not loop.first }}replacing.{{ column }} = kept.{{ column }}
-                            {%- endfor %}
-                    )
-            {% endif %}
+            union all
+            select kept.row_id {%- for column in columns %}, {{ column }} as value_{{ loop.index }} {%- endfor %}
+            from {{ relation }} as kept
+            where
+                not exists (
+                    select
+                    from {{ model }} as replacing
+                    where
+                        {%- for column in unique_key %}
+                            {{ "and " if not loop.first }}replacing.{{ column }} = kept.{{ column }}
+                        {%- endfor %}
+                )
         )
 
     -- each failing row once, however many rows it clashes with
