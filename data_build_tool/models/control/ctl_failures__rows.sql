@@ -1,4 +1,5 @@
--- one row per failing row of a test run: which row, which field, the value staging judged and the text of the file
+-- one row per failing row of a test run: which row and its place in the file, which field, the value staging judged
+-- and the text of the file
 -- - only the runs whose stored rows carry a row_id (is_single_row): ctl_failures__tests has the others
 -- - failing_value and source_value are null when field names more than one column, or none
 with
@@ -9,6 +10,9 @@ test_result_rows as (select * from {{ ref("elementary", "test_result_rows") }}),
 journal_entries as (select * from {{ source("dw_bronze", "brnz_journal_entries") }}),
 
 plants_batches as (select * from {{ source("dw_bronze", "brnz_plants_batches") }}),
+
+-- every bronze table's rows, through their parent: load_record_number for any dataset, with no select per dataset
+load_metadata_columns as (select * from {{ source("dw_bronze", "brnz_load_metadata_columns") }}),
 
 -- the rows elementary stored for each single row run, one per failing row
 list_failing_rows as (
@@ -21,17 +25,18 @@ list_failing_rows as (
     where failures.is_single_row
 ),
 
--- the line of the file each row came from, without the columns ingest adds
+-- the line of the file each row came from, without the load metadata columns
 -- - one select per dataset: a new dataset adds its own
+-- - the var prints as a python list, ['row_id', ...], which after array is also a postgres array
 collect_source_rows as (
     select
         journal_entries.row_id,
-        to_jsonb(journal_entries) - 'row_id' - 'load_id' as source_row
+        to_jsonb(journal_entries) - array{{ var("load_metadata_columns") }} as source_row
     from journal_entries
     union all
     select
         plants_batches.row_id,
-        to_jsonb(plants_batches) - 'row_id' - 'load_id' as source_row
+        to_jsonb(plants_batches) - array{{ var("load_metadata_columns") }} as source_row
     from plants_batches
 ),
 
@@ -63,6 +68,7 @@ select
     failures.model as model,  -- noqa: RF04
     failures.field as field,
     list_failing_rows.row_id as row_id,
+    load_metadata_columns.load_record_number as load_record_number,
     assign_values.failing_value as failing_value,
     assign_values.source_value as source_value,
     list_failing_rows.failing_row as failing_row,
@@ -71,6 +77,7 @@ select
 from list_failing_rows
 inner join failures using (elementary_test_results_id)
 left join collect_source_rows using (row_id)
+left join load_metadata_columns using (row_id)
 left join assign_values using (elementary_test_results_id, row_id)
 -- the latest first: 6 is test_detected_at
 order by 6 desc

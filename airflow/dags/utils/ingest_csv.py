@@ -11,6 +11,7 @@ import psycopg
 from psycopg import sql
 
 from utils import ctl_loads
+from utils.constants import LOAD_METADATA_COLUMNS
 
 # how pandas reads every file
 # - utf-8-sig: a BOM at the start is stripped
@@ -19,9 +20,6 @@ from utils import ctl_loads
 # - a space after the delimiter belongs to the value
 _ENCODING = "utf-8-sig"
 _DIALECT = {"delimiter": ",", "quotechar": '"', "doublequote": True, "escapechar": None, "skipinitialspace": False}
-
-# bronze's own columns, never in the file
-_LOAD_COLUMNS = ["row_id", "load_id"]
 
 
 # a file that cannot be a load: ctl_loads gets it as refused, bronze gets no rows
@@ -73,14 +71,14 @@ def _read_csv(content: bytes) -> tuple[list[str], pd.DataFrame]:
 
 
 def _check_header(connection: psycopg.Connection, dataset: str, header: list[str]) -> None:
-    # the header holds bronze's columns, each once, in any order
+    # the header holds bronze's columns, each once, in any order, without the load metadata columns
     bronze = {
         name
         for (name,) in connection.execute(
             "select column_name from information_schema.columns where table_schema = 'dw_bronze' and table_name = %s",
             (f"brnz_{dataset}",),
         )
-    } - set(_LOAD_COLUMNS)
+    } - set(LOAD_METADATA_COLUMNS)
     problems = []
     if missing := sorted(bronze - set(header)):
         problems.append(f"missing {missing}")
@@ -113,12 +111,13 @@ def ingest(dataset: str, load_id: str, file_path: str) -> None:
 
         # landed and the rows in one transaction: either both are there or neither
         # - copy names the columns in the header's order. row_id takes its default
+        # - load_record_number: 1 for the first row after the header. a value with a line break is still one row
         ctl_loads.insert_load(connection, load_id, dataset, "landed", uri, content_hash)
         copy_sql = sql.SQL("copy dw_bronze.{table} ({columns}) from stdin").format(
             table=sql.Identifier(f"brnz_{dataset}"),
-            columns=sql.SQL(", ").join(map(sql.Identifier, ["load_id", *header])),
+            columns=sql.SQL(", ").join(map(sql.Identifier, ["load_id", "load_record_number", *header])),
         )
         with connection.cursor() as cursor, cursor.copy(copy_sql) as copy:
-            for row in rows.itertuples(index=False, name=None):
-                copy.write_row((load_id, *row))
+            for load_record_number, row in enumerate(rows.itertuples(index=False, name=None), start=1):
+                copy.write_row((load_id, load_record_number, *row))
     print(f"{dataset}: {uri} landed as {load_id}, {len(rows)} rows")

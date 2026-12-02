@@ -19,13 +19,27 @@ END $$;
 
 CREATE SCHEMA IF NOT EXISTS dw_bronze;
 
--- the data as the source sent it:
--- - all text and nullable: every rule is a dbt data test, which reports the row instead of failing the insert
+-- the load metadata columns (docs/GLOSSARY.md): every bronze table inherits them, the source never sends them
+-- - the same list as LOAD_METADATA_COLUMNS (airflow/dags/utils/constants.py) and the load_metadata_columns var
+--   (data_build_tool/dbt_project.yml)
 -- - row_id is set here, since the file does not send it
--- - load_id has no default: ingest writes the load dag's load_id
-CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
+-- - load_id and load_record_number have no default: ingest writes the load dag's load_id and each row's place in
+--   the file
+-- - a bronze table gets the columns first, with their defaults and not null, but not the primary key: it declares
+--   its own
+-- - no rows of its own: a select from it reads these columns of every bronze table
+-- - never dropped: the drop would need cascade, which drops every bronze table with it
+CREATE TABLE IF NOT EXISTS dw_bronze.brnz_load_metadata_columns (
     row_id UUID NOT NULL DEFAULT uuidv7(),
     load_id UUID NOT NULL,
+    load_record_number INTEGER NOT NULL
+);
+
+
+-- the data as the source sent it:
+-- - all text and nullable: every rule is a dbt data test, which reports the row instead of failing the insert
+-- - the load metadata columns from brnz_load_metadata_columns
+CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
     date_time TEXT,
     device TEXT,
     spot TEXT,
@@ -38,12 +52,10 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
     remarks TEXT,
     reading_status TEXT,
     CONSTRAINT pk_brnz_journal_entries PRIMARY KEY (row_id)
-);
+) INHERITS (dw_bronze.brnz_load_metadata_columns);
 
 
 CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
-    row_id UUID NOT NULL DEFAULT uuidv7(),
-    load_id UUID NOT NULL,
     room TEXT,
     strain TEXT,
     pp_number TEXT,
@@ -52,7 +64,7 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
     date_flower_end TEXT,
     plants_number TEXT,
     CONSTRAINT pk_brnz_plants_batches PRIMARY KEY (row_id)
-);
+) INHERITS (dw_bronze.brnz_load_metadata_columns);
 
 
 CREATE SCHEMA IF NOT EXISTS dw_control;
