@@ -9,3 +9,9 @@ sources:
         description: csv of drip and drain measurements, one row per spot.
       - name: brnz_plants_batches
         description: csv of plants batches, one row per plants batch, each with its planned timeline.
+  - name: dw_control
+    description: The state of the pipeline, written only by Airflow (airflow/dags/utils/ctl_loads.py).
+    tables:
+      # read only by the ctl_failures views: nothing in a load's build reads it
+      - name: ctl_loads
+        description: one row per load, with its dataset, file and state (landed, accepted, refused, published, failed).

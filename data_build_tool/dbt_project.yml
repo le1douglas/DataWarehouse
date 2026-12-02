@@ -66,6 +66,13 @@ models:
       +schema: gold
       +contract:
         enforced: true
+    control:
+      # what failed in each load, read from elementary's tables
+      +materialized: view
+      +schema: control
+      # the columns ctl_failures__rows and ctl_failures__tests share, inlined in both: not a relation of its own
+      ctl_failures:
+        +materialized: ephemeral
   elementary:
     +schema: elementary
 

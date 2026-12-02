@@ -1,0 +1,54 @@
+-- one row per test run that failed as a whole: a file failure, a test that returns no row_id, an error, a skip
+-- - only the runs whose stored rows carry no row_id (not is_single_row): ctl_failures__rows has the others
+with
+failures as (select * from {{ ref("ctl_failures") }}),
+
+elementary_test_results as (select * from {{ ref("elementary", "elementary_test_results") }}),
+
+test_result_rows as (select * from {{ ref("elementary", "test_result_rows") }}),
+
+-- why the test could not run: dbt's error, as elementary keeps it
+-- - for a fail or warn elementary only repeats the count ("Got 1 result"), so it is left out
+assign_error_message as (
+    select
+        failures.elementary_test_results_id,
+        elementary_test_results.test_results_description as error_message
+    from failures
+    inner join elementary_test_results on failures.elementary_test_results_id = elementary_test_results.id
+    where failures.test_status = 'error'
+),
+
+-- what the test returned, in the order elementary stored it. none for an error or a skip
+collect_test_output as (
+    select
+        failures.elementary_test_results_id,
+        jsonb_agg(test_result_rows.result_row::jsonb order by test_result_rows.row_index) as test_output
+    from failures
+    inner join test_result_rows using (elementary_test_results_id)
+    where not failures.is_single_row
+    group by 1
+)
+
+select
+    failures.load_id as load_id,
+    failures.load_state as load_state,
+    failures.load_uri as load_uri,
+    failures.load_updated_at as load_updated_at,
+    failures.test_invocation_id as test_invocation_id,
+    failures.test_detected_at as test_detected_at,
+    failures.test_status as test_status,
+    failures.test_name as test_name,
+    failures.test_description as test_description,
+    failures.dataset as dataset,
+    -- not a keyword in postgres, only in sqlfluff's list
+    failures.model as model,  -- noqa: RF04
+    failures.field as field,
+    assign_error_message.error_message as error_message,
+    collect_test_output.test_output as test_output
+
+from failures
+left join assign_error_message using (elementary_test_results_id)
+left join collect_test_output using (elementary_test_results_id)
+where not failures.is_single_row
+-- the latest first: 6 is test_detected_at
+order by 6 desc

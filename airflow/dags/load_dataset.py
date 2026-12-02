@@ -1,6 +1,7 @@
 # the load dag, load_dataset, started by hand with the dataset and the file to load
 # - ingest writes the file to bronze, dbt audits the load, and only an accepted load is published to silver and gold
-# - each step writes the load's state to dw_control.ctl_loads. dbt never reads it: it gets the load_id as a var
+# - each step writes the load's state to dw_control.ctl_loads. no dbt build of a load reads it: it gets the load_id
+#   as a var. only the ctl_failures views read it
 # - every run ends its load
 # - each state write is a task run on the step's outcome: a load stays open only if that task fails, retries included
 # - a load left open blocks no other load, only the same file sent again (ingest_csv._refuse_seen)
@@ -73,7 +74,7 @@ def load_dataset():
 
     # the staging view of the load and every data test of it
     # - any failure, a data test or a dbt error, refuses the whole load: the file is fixed and sent again
-    # - the failing rows are in elementary's test_result_rows
+    # - what failed is in dw_control.ctl_failures__rows and ctl_failures__tests
     # - params.dataset is one of _DATASETS: airflow checks the params when the run starts
     # - dbt reads the project from the folder it runs in (DBT_PROJECT_DIR: docker/pipeline/Dockerfile)
     # - the view keeps the load_id until the next audit: publish reads it from there

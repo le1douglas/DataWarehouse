@@ -1,0 +1,76 @@
+-- one row per failing row of a test run: which row, which field, the value staging judged and the text of the file
+-- - only the runs whose stored rows carry a row_id (is_single_row): ctl_failures__tests has the others
+-- - failing_value and source_value are null when field names more than one column, or none
+with
+failures as (select * from {{ ref("ctl_failures") }}),
+
+test_result_rows as (select * from {{ ref("elementary", "test_result_rows") }}),
+
+journal_entries as (select * from {{ source("dw_bronze", "brnz_journal_entries") }}),
+
+plants_batches as (select * from {{ source("dw_bronze", "brnz_plants_batches") }}),
+
+-- the rows elementary stored for each single row run, one per failing row
+list_failing_rows as (
+    select
+        failures.elementary_test_results_id,
+        test_result_rows.result_row::jsonb as failing_row,
+        (test_result_rows.result_row::jsonb ->> 'row_id')::uuid as row_id
+    from failures
+    inner join test_result_rows using (elementary_test_results_id)
+    where failures.is_single_row
+),
+
+-- the line of the file each row came from, without the columns ingest adds
+-- - one select per dataset: a new dataset adds its own
+collect_source_rows as (
+    select
+        journal_entries.row_id,
+        to_jsonb(journal_entries) - 'row_id' - 'load_id' as source_row
+    from journal_entries
+    union all
+    select
+        plants_batches.row_id,
+        to_jsonb(plants_batches) - 'row_id' - 'load_id' as source_row
+    from plants_batches
+),
+
+-- the value of the field: as staging judged it, and as the file sent it
+-- - source_value is null for a field bronze does not have, such as absolute_position
+assign_values as (
+    select
+        list_failing_rows.elementary_test_results_id,
+        list_failing_rows.row_id,
+        list_failing_rows.failing_row ->> failures.field as failing_value,
+        collect_source_rows.source_row ->> failures.field as source_value
+    from list_failing_rows
+    inner join failures using (elementary_test_results_id)
+    left join collect_source_rows using (row_id)
+)
+
+select
+    failures.load_id as load_id,
+    failures.load_state as load_state,
+    failures.load_uri as load_uri,
+    failures.load_updated_at as load_updated_at,
+    failures.test_invocation_id as test_invocation_id,
+    failures.test_detected_at as test_detected_at,
+    failures.test_status as test_status,
+    failures.test_name as test_name,
+    failures.test_description as test_description,
+    failures.dataset as dataset,
+    -- not a keyword in postgres, only in sqlfluff's list
+    failures.model as model,  -- noqa: RF04
+    failures.field as field,
+    list_failing_rows.row_id as row_id,
+    assign_values.failing_value as failing_value,
+    assign_values.source_value as source_value,
+    list_failing_rows.failing_row as failing_row,
+    collect_source_rows.source_row as source_row
+
+from list_failing_rows
+inner join failures using (elementary_test_results_id)
+left join collect_source_rows using (row_id)
+left join assign_values using (elementary_test_results_id, row_id)
+-- the latest first: 6 is test_detected_at
+order by 6 desc

@@ -88,7 +88,7 @@ Bronze with its values converted to their types, and whatever a source needs map
 The published result. It changes only when staging passes every data test, and until then keeps its last good version.
 
 **Audit**:
-What failed in every run: which row, which data test, which column, and the message.
+What failed in every run: which row, which data test, which column, and the message. A failure of one row is in `dw_control.ctl_failures__rows`, a failure of the file or of the test itself in `dw_control.ctl_failures__tests`.
 
 **Snapshot**:
 The record of every value the rows of one table have had, kept by the warehouse itself: one version per change, in the same shape as the table it records.
