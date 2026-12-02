@@ -1,6 +1,8 @@
-# a csv file to bronze: brnz_<dataset> gets its rows and ctl_loads its landed row, or ctl_loads gets it refused
+# a csv file to bronze: brnz_<dataset> gets its rows and ctl_loads its landed row, or ctl_loads gets it
+# refused_at_ingest
 # - imported as utils.ingest_csv: the dags folder is on the python path
-# - a refusal is a file that cannot be a load: duplicate, not parsable, a header that does not match bronze
+# - a refusal is a file that cannot be a load: a bad path, duplicate, not parsable, a header that does not match
+#   bronze
 import hashlib
 import io
 import os
@@ -41,21 +43,28 @@ where current_states.state != 'failed'
 """
 
 
-# a file that cannot be a load: ctl_loads gets it as refused, bronze gets no rows
+# a file that cannot be a load: ctl_loads gets it as refused_at_ingest, bronze gets no rows
 class _Refused(Exception):
     pass
 
 
-def _user_file(file_path: str) -> Path:
-    # file_path is relative to the user files folder, and must stay inside it
-    # - a typo is not a load: the task fails and nothing is recorded
-    root = Path(os.environ["USER_FILES_MOUNT"]).resolve()
-    path = (root / file_path).resolve()
+def _user_files_root() -> Path:
+    return Path(os.environ["USER_FILES_MOUNT"]).resolve()
+
+
+def _user_path(file_path: str) -> Path:
+    # file_path is relative to the user files folder
+    return (_user_files_root() / file_path).resolve()
+
+
+def _refuse_bad_path(path: Path, file_path: str) -> None:
+    # the file must be inside the user files folder, and be there
+    # - a typo is refused like any other file ingest cannot take, with no content_hash: there is no file to hash
+    root = _user_files_root()
     if not path.is_relative_to(root):
-        raise ValueError(f"{file_path} is outside the user files folder {root}")
+        raise _Refused(f"{file_path} is outside the user files folder {root}")
     if not path.is_file():
-        raise FileNotFoundError(f"{path} is missing or not a file")
-    return path
+        raise _Refused(f"{path} is missing or not a file")
 
 
 def _refuse_seen(connection: psycopg.Connection, content_hash: str) -> None:
@@ -107,22 +116,25 @@ def _check_header(connection: psycopg.Connection, dataset: str, header: list[str
 
 
 def ingest(dataset: str, load_id: str, file_path: str) -> None:
-    path = _user_file(file_path)
+    # the uri of the path asked for, even when no file is there
+    path = _user_path(file_path)
     uri = path.as_uri()
-    content = path.read_bytes()
-    content_hash = hashlib.sha256(content).hexdigest()
+    content_hash = None
 
     # a refusal is recorded in its own transaction, then fails the task
     # - the reason is in ctl_loads (dw_control.ctl_failures__ingest) and in the task's log
     # - any other error (the database down, a bug) records nothing
     with ctl_loads.connect() as connection:
         try:
+            _refuse_bad_path(path, file_path)
+            content = path.read_bytes()
+            content_hash = hashlib.sha256(content).hexdigest()
             _refuse_seen(connection, content_hash)
             header, rows = _read_csv(content)
             _check_header(connection, dataset, header)
         except _Refused as refusal:
             connection.rollback()
-            ctl_loads.insert_load(connection, load_id, dataset, "refused", uri, content_hash, str(refusal))
+            ctl_loads.insert_load(connection, load_id, dataset, "refused_at_ingest", uri, content_hash, str(refusal))
             connection.commit()
             raise _Refused(f"{dataset}: {uri} refused: {refusal}") from refusal
 

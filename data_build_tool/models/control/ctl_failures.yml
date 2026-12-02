@@ -12,7 +12,7 @@ models:
       - name: load_id
         description: The load the test judged, as in ctl_loads.
       - name: load_state
-        description: The load's state now (landed, accepted, refused, published, failed), not when the test ran.
+        description: The load's state now (landed, accepted, refused, published, failed, refused_at_ingest), not when the test ran.
       - name: load_uri
         description: Where the load came from, such as file:///user_files/webapps/journal_entries/2026-12-01-morning.csv.
       - name: load_recorded_at

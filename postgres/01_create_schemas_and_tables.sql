@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
 CREATE SCHEMA IF NOT EXISTS dw_control;
 
 -- one row per state a load reaches (landed, accepted or refused, published or failed), append only:
+-- - refused_at_ingest instead of landed: a file ingest refused, its only row, no rows in bronze
 -- - its current state is its latest row
 -- - written only by airflow (load_dataset.py): a load's dbt build gets the load_id from airflow, never reads it
 -- - read by the ctl_failures views (data_build_tool/models/control), to name the load of each failure
@@ -78,9 +79,9 @@ CREATE SCHEMA IF NOT EXISTS dw_control;
 -- - dataset, uri, content_hash: the same on every row of a load
 -- - dataset: the dataset the load belongs to, as in brnz_<dataset>
 -- - uri: where the load came from, such as file:///user_files/webapps/...
--- - content_hash: the sha256 of what arrived, such as a file's bytes
--- - refusal_reason: why ingest refused the file (a duplicate, not parsable, a header that does not match bronze),
---   null on every other row. an audit's refusal is in elementary's tables
+-- - content_hash: the sha256 of what arrived, such as a file's bytes. null for a bad path: no file to hash
+-- - refusal_reason: why ingest refused the file (a bad path, a duplicate, not parsable, a header that does not match
+--   bronze), on the refused_at_ingest row, null on every other row. an audit's refusal is in elementary's tables
 CREATE TABLE IF NOT EXISTS dw_control.ctl_loads (
     load_id UUID NOT NULL,
     dataset TEXT NOT NULL,

@@ -1,12 +1,14 @@
 # a load's states in dw_control.ctl_loads, written only by the load dag
 # - imported as utils.ctl_loads: the dags folder is on the python path
 # - landed, then accepted or refused, then published or failed
+# - refused_at_ingest instead of landed: a file ingest refused, never in bronze, its only row
 # - append only: one row per state, the load's current state is its latest row
 import os
 
 import psycopg
 
-# the state a load must be in to move to each state after landed
+# the state a load must be in to reach each state after landed
+# - none follows refused_at_ingest: refused and failed find nothing to end
 _PREVIOUS_STATE = {"accepted": "landed", "refused": "landed", "published": "accepted", "failed": "accepted"}
 
 # states that follow a step that succeeded: the load is there, else a bug, not a state
@@ -82,10 +84,11 @@ def insert_load(
     dataset: str,
     state: str,
     uri: str,
-    content_hash: str,
+    content_hash: str | None,
     refusal_reason: str | None = None,
 ) -> None:
-    # the load's first row, landed or refused
+    # the load's first row, landed or refused_at_ingest
+    # - content_hash: none for a bad path, there is no file to hash
     # - refusal_reason: only for a file ingest refused, read by ctl_failures__ingest
     connection.execute(
         "insert into dw_control.ctl_loads (load_id, dataset, state, uri, content_hash, refusal_reason)"

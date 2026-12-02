@@ -68,7 +68,7 @@ def load_dataset():
 
     @task
     def ingest(load_id: str) -> None:
-        # the file to bronze and its landed row in ctl_loads, or refused with no rows
+        # the file to bronze and its landed row in ctl_loads, or refused_at_ingest with no rows
         params = get_current_context()["params"]
         ingest_csv.ingest(params["dataset"], load_id, params["file_path"])
 
