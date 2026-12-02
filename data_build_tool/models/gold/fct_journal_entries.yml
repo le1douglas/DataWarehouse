@@ -18,6 +18,10 @@ models:
       - name: date_time
         data_type: timestamptz(0)
         description: When the journal entry was measured, or its room skipped, truncated to the second.
+      - name: local_date
+        data_type: date
+        description: The day of the journal entry as the source wrote it, in the source's own zone. Not always
+                    date_time's day in Europe/Amsterdam.
       - name: device
         data_type: text
         description: The device that took the measurement.

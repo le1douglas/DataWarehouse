@@ -78,6 +78,27 @@ with
             temperature,
             remarks
         from map_relative_position
+    ),
+
+    -- the day as the source wrote it, such as 2026-12-03 from 2026-12-03T23:30:00-05:00
+    -- - from the text, before the cast: a timestamptz keeps the instant, not the offset it was sent with
+    -- - not date_time's day in the timezone var: the two differ when the source is in another zone
+    -- - the first 10 characters: castable takes a date_time only when it starts with an iso date
+    -- - a date_time that cannot be cast may still give one: the source wrote that day, and not_null refuses the row
+    assign_local_date as (
+        select
+            assign_absolute_position.row_id,
+            assign_absolute_position.reading_status,
+            assign_absolute_position.date_time,
+            assign_absolute_position.device,
+            assign_absolute_position.absolute_position,
+            assign_absolute_position.ml,
+            assign_absolute_position.ec,
+            assign_absolute_position.ph,
+            assign_absolute_position.temperature,
+            assign_absolute_position.remarks,
+            left(assign_absolute_position.date_time, 10) as local_date
+        from assign_absolute_position
     )
 
-    {{ cast_select("assign_absolute_position") }}
+    {{ cast_select("assign_local_date") }}

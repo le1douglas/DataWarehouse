@@ -68,6 +68,9 @@ _Avoid_: Veg, except in column names
 The stage after the vegetative stage, from the start of flowering until the plants batch is harvested. Only a room whose assigned stage is flowering can hold a plants batch. While a plants batch is flowering, no other batch is planned in its room with the same flowering dates.
 _Avoid_: Bloom
 
+**Local date**:
+The day of a reading as the source wrote it, in the source's own zone. Every day the warehouse counts is this one: one reading per position per local date, and the plants batch flowering on it. It can differ from the day in Europe/Amsterdam when the source is elsewhere.
+
 **Planned date**:
 A date of a plants batch's timeline, as the grower expects it, not as it happened. The dates a stage really started or ended are not recorded yet.
 _Avoid_: Measured, actual date

@@ -38,10 +38,11 @@ dim_rooms as (
 
 find_date_ranges as (
     select
-        (min(journal_entries.date_time) at time zone '{{ var("timezone") }}')::date as first_date,
+        min(journal_entries.local_date) as first_date,
         -- either today or the last date with a reading, whichever is later
+        -- - today in the timezone var: no reading tells the day at the source
         greatest(
-            (max(journal_entries.date_time) at time zone '{{ var("timezone") }}')::date,
+            max(journal_entries.local_date),
             (now() at time zone '{{ var("timezone") }}')::date
         ) as last_date
     from journal_entries
@@ -68,7 +69,7 @@ assign_position as (
     select
         journal_entries.row_id,
         dim_absolute_positions.room,
-        (journal_entries.date_time at time zone '{{ var("timezone") }}')::date as local_date,
+        journal_entries.local_date,
         dim_absolute_positions.horizontal,
         case dim_absolute_positions.vertical
             when 'up' then 'drip'

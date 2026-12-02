@@ -27,7 +27,7 @@ models:
       - unique_columns_in_load_and_silver:
           arguments:
             columns:
-              - (date_time at time zone '{{ var("timezone") }}')::date
+              - local_date
               - absolute_position
           config:
             meta:
@@ -160,7 +160,7 @@ models:
       # - measured
       # - unreliable: its judgment, such as a dry probe: ec, ph and temperature may be null
       # - skipped: the room was skipped on purpose, date_time is when: ml, ec, ph and temperature must be null
-      # last, so silver's column added by hand keeps the same order
+      # after the columns silver had, so each added by hand keeps the same order: reading_status, then local_date
       - name: reading_status
         data_type: text
         data_tests:
@@ -174,3 +174,7 @@ models:
               config:
                 meta:
                   description: reading_status is not measured, unreliable or skipped
+      # the day as the source wrote it, the start of date_time's text (stg_journal_entries.sql)
+      # - no data test: it is null only when date_time is not a date and time, which not_null on date_time reports
+      - name: local_date
+        data_type: date
