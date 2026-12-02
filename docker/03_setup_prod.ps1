@@ -3,7 +3,7 @@
 # - images of RELEASE that exist are not rebuilt
 # - safe to run again, and needed again after a seed or a model changes. silver keeps what it holds
 # - not during a load: up can recreate the scheduler, and the build touches silver
-# - loads nothing: start a load dag in airflow (docs/INSTALLATION_GUIDE_DOCKER.md)
+# - loads nothing: start the dag load_dataset in airflow, once per file
 # needs the prod env file (01_setup_env.ps1), Docker Desktop running and no uncommitted changes. from the repo root:
 #   powershell -ExecutionPolicy Bypass -File docker\03_setup_prod.ps1
 $ErrorActionPreference = 'Stop'

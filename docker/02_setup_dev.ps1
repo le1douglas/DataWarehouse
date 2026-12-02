@@ -1,7 +1,7 @@
 # dev setup: builds the images, starts the stack and builds every relation
 # - safe to run again, and needed again after a seed or a model changes. silver keeps what it holds
 # - not during a load: up can recreate the scheduler, and the build touches silver
-# - loads nothing: start a load dag in airflow (docs/INSTALLATION_GUIDE_DOCKER.md)
+# - loads nothing: start the dag load_dataset in airflow, once per file
 # needs the env file (01_setup_env.ps1) and Docker Desktop running. from the repo root:
 #   powershell -ExecutionPolicy Bypass -File docker\02_setup_dev.ps1
 $ErrorActionPreference = 'Stop'
@@ -24,7 +24,7 @@ try {
 
     Invoke-SetupBuild $dev
 
-    Write-Host 'dev setup done. next: a load dag, in the airflow ui (see docs/INSTALLATION_GUIDE_DOCKER.md)'
+    Write-Host 'dev setup done. next: the dag load_dataset in the airflow ui, once per file'
 }
 finally {
     Pop-Location

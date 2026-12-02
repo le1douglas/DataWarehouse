@@ -32,7 +32,7 @@ find data loss tolerance
 ## Role	Permissions
 todo decide on the roles to use
 postgres ---> superuser responsable for permissions and owns bronze layer
-extract_load_user	----> Meltano (target-postgres)	INSERT and SELECT on bronze
+extract_load_user	----> the load DAG (ingest_csv.py, ctl_loads.py)	INSERT and SELECT on bronze, INSERT, SELECT and UPDATE on dw_control.ctl_loads
 transform_user	---> what dbt connects as.	owns the  silver/gold schemas, with CREATE on the database, only select needed in bronze
 read_only_user	-----> Excel, Power BI, Tableau, Grafana	USAGE on gold, SELECT on gold, nothing on bronze or silver
 

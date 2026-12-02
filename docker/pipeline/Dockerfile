@@ -1,5 +1,5 @@
 # the pipeline: airflow and dbt. paths are relative to the repo root, the build context
-# three stages (docs/DEV_CONTAINER.md):
+# three stages:
 # - venvs: airflow and dbt, each in its own venv. only their requirements files, so a change to a model or a dag does
 #   not rebuild it
 # - runtime: venvs plus the projects and the dbt packages. prod runs it, dev mounts the repo on top

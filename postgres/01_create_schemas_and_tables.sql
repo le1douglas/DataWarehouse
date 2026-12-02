@@ -3,7 +3,7 @@
 -- from an editor's SQL tab, a failure leaves the transaction open: run ROLLBACK
 --
 -- creates only what dbt does not:
--- - dw_bronze and its tables, which meltano loads into
+-- - dw_bronze and its tables, which the load dag ingests into (airflow/dags/utils/ingest_csv.py)
 -- - dw_control
 -- dbt creates the other schemas and the staging views in dw_bronze
 
@@ -21,8 +21,8 @@ CREATE SCHEMA IF NOT EXISTS dw_bronze;
 
 -- the data as the source sent it:
 -- - all text and nullable: every rule is a dbt data test, which reports the row instead of failing the insert
--- - row_id is set here, since meltano does not send it
--- - load_id has no default, so a run without MELTANO_RUN_ID fails (meltano/meltano.yml)
+-- - row_id is set here, since the file does not send it
+-- - load_id has no default: ingest writes the load dag's load_id
 CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
     row_id UUID NOT NULL DEFAULT uuidv7(),
     load_id UUID NOT NULL,
@@ -61,12 +61,12 @@ CREATE SCHEMA IF NOT EXISTS dw_control;
 -- - written and read only by airflow (load_dataset.py): dbt gets the load_id from airflow, never reads it
 -- - no history: airflow's run history and bronze keep it
 -- - no constraints: airflow inserts each load_id once
--- - source is the dataset
--- - uri: where the load came from, such as file:///user_files/webapps/... null for the meltano loads
--- - content_hash: the sha256 of what arrived, such as a file's bytes. null for the meltano loads
+-- - dataset: the dataset the load belongs to, as in brnz_<dataset>
+-- - uri: where the load came from, such as file:///user_files/webapps/...
+-- - content_hash: the sha256 of what arrived, such as a file's bytes
 CREATE TABLE IF NOT EXISTS dw_control.ctl_loads (
     load_id UUID NOT NULL,
-    source TEXT NOT NULL,
+    dataset TEXT NOT NULL,
     state TEXT NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     uri TEXT,

@@ -55,7 +55,6 @@ services:
       - ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}:/user_files
       - work-in-progress:/work_in_progress
       # Claude Code's login, settings and memory: they survive a rebuild, and are lost only with the volume
-      # (docs/DEV_CONTAINER.md)
       - claude-config:/claude-config
     # the services' env vars, copied: a yaml anchor cannot reach across files
     environment:
