@@ -18,4 +18,5 @@ sources:
     tables:
       # read only by the ctl_failures views: nothing in a load's build reads it
       - name: ctl_loads
-        description: one row per load, with its dataset, file and state (landed, accepted, refused, published, failed).
+        description: one row per load, with its dataset, file and state (landed, accepted, refused, published, failed),
+                     and why ingest refused the file, if it did.

@@ -1,4 +1,4 @@
--- one row per test run of a load that did not pass: the columns ctl_failures__rows and ctl_failures__tests share
+-- one row per test run of a load that did not pass: the columns ctl_failures__rows and ctl_failures__load share
 -- - a run belongs to a load through the load_id var Airflow passes to dbt
 -- - elementary_test_results_id and is_single_row are internal: to join the stored rows, and to split the two views
 with

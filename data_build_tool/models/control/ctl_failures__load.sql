@@ -1,5 +1,9 @@
--- one row per test run that failed as a whole: a file failure, a test that returns no row_id, an error, a skip
+-- one row per test run that judged the load as a whole and did not pass: a file failure such as the row count, an
+-- error, a skip
 -- - only the runs whose stored rows carry no row_id (not is_single_row): ctl_failures__rows has the others
+-- - an error or a skip is the test failing, not the data, but the load could not be judged: it is refused all the
+--   same
+-- - a file ingest refused never reached dbt: ctl_failures__ingest
 with
 failures as (select * from {{ ref("ctl_failures") }}),
 

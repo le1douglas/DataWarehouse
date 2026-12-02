@@ -74,7 +74,7 @@ def load_dataset():
 
     # the staging view of the load and every data test of it
     # - any failure, a data test or a dbt error, refuses the whole load: the file is fixed and sent again
-    # - what failed is in dw_control.ctl_failures__rows and ctl_failures__tests
+    # - what failed is in dw_control.ctl_failures__rows and ctl_failures__load
     # - params.dataset is one of _DATASETS: airflow checks the params when the run starts
     # - dbt reads the project from the folder it runs in (DBT_PROJECT_DIR: docker/pipeline/Dockerfile)
     # - the view keeps the load_id until the next audit: publish reads it from there

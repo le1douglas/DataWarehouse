@@ -96,7 +96,8 @@ def ingest(dataset: str, load_id: str, file_path: str) -> None:
     content = path.read_bytes()
     content_hash = hashlib.sha256(content).hexdigest()
 
-    # a refusal is recorded in its own transaction, then fails the task: the reason is in its log
+    # a refusal is recorded in its own transaction, then fails the task
+    # - the reason is in ctl_loads (dw_control.ctl_failures__ingest) and in the task's log
     # - any other error (the database down, a bug) records nothing
     with ctl_loads.connect() as connection:
         try:
@@ -105,7 +106,7 @@ def ingest(dataset: str, load_id: str, file_path: str) -> None:
             _check_header(connection, dataset, header)
         except _Refused as refusal:
             connection.rollback()
-            ctl_loads.insert_load(connection, load_id, dataset, "refused", uri, content_hash)
+            ctl_loads.insert_load(connection, load_id, dataset, "refused", uri, content_hash, str(refusal))
             connection.commit()
             raise _Refused(f"{dataset}: {uri} refused: {refusal}") from refusal
 

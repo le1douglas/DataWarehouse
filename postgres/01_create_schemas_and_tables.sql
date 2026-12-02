@@ -77,13 +77,16 @@ CREATE SCHEMA IF NOT EXISTS dw_control;
 -- - dataset: the dataset the load belongs to, as in brnz_<dataset>
 -- - uri: where the load came from, such as file:///user_files/webapps/...
 -- - content_hash: the sha256 of what arrived, such as a file's bytes
+-- - refusal_reason: why ingest refused the file (a duplicate, not parsable, a header that does not match bronze),
+--   null for every other load. an audit's refusal is in elementary's tables
 CREATE TABLE IF NOT EXISTS dw_control.ctl_loads (
     load_id UUID NOT NULL,
     dataset TEXT NOT NULL,
     state TEXT NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     uri TEXT,
-    content_hash TEXT
+    content_hash TEXT,
+    refusal_reason TEXT
 );
 
 

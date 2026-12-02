@@ -42,9 +42,17 @@ def record_required(load_id: str, state: str) -> None:
 
 
 def insert_load(
-    connection: psycopg.Connection, load_id: str, dataset: str, state: str, uri: str, content_hash: str
+    connection: psycopg.Connection,
+    load_id: str,
+    dataset: str,
+    state: str,
+    uri: str,
+    content_hash: str,
+    refusal_reason: str | None = None,
 ) -> None:
+    # refusal_reason: only for a file ingest refused, read by ctl_failures__ingest
     connection.execute(
-        "insert into dw_control.ctl_loads (load_id, dataset, state, uri, content_hash) values (%s, %s, %s, %s, %s)",
-        (load_id, dataset, state, uri, content_hash),
+        "insert into dw_control.ctl_loads (load_id, dataset, state, uri, content_hash, refusal_reason)"
+        " values (%s, %s, %s, %s, %s, %s)",
+        (load_id, dataset, state, uri, content_hash, refusal_reason),
     )

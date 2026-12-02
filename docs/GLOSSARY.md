@@ -91,7 +91,7 @@ Bronze with its values converted to their types, and whatever a source needs map
 The published result. It changes only when staging passes every data test, and until then keeps its last good version.
 
 **Audit**:
-What failed in every run: which row, which data test, which column, and the message. A failure of one row is in `dw_control.ctl_failures__rows`, a failure of the file or of the test itself in `dw_control.ctl_failures__tests`.
+What failed in every run: which row, which data test, which column, and the message. A failure of one row is in `dw_control.ctl_failures__rows`, a failure of the file or of the test itself in `dw_control.ctl_failures__load`, and a file refused before any data test ran in `dw_control.ctl_failures__ingest`.
 
 **Snapshot**:
 The record of every value the rows of one table have had, kept by the warehouse itself: one version per change, in the same shape as the table it records.
@@ -115,8 +115,8 @@ The columns bronze adds to every row of every dataset, which the source never se
 _Avoid_: Generated columns, system columns (Postgres terms for something else), audit columns, load columns
 
 **Refused**:
-What happens to a file that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole file. Bronze keeps it, as the record of what arrived.
+What happens to a file that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole file. Bronze keeps it, as the record of what arrived. A file ingest cannot take (sent before, not parsable, a header that does not match bronze) is refused before bronze: it has a `load_id` and the reason, and no rows (`dw_control.ctl_failures__ingest`).
 _Avoid_: Rejected, flagged
 
 **File failure**:
-A failure of the file as a whole, such as too few rows, with no line to point at.
+A failure of the file as a whole, such as too few rows, with no line to point at (`dw_control.ctl_failures__load`).

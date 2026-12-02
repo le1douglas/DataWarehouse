@@ -1,6 +1,6 @@
 -- one row per failing row of a test run: which row and its place in the file, which field, the value staging judged
 -- and the text of the file
--- - only the runs whose stored rows carry a row_id (is_single_row): ctl_failures__tests has the others
+-- - only the runs whose stored rows carry a row_id (is_single_row): ctl_failures__load has the others
 -- - failing_value and source_value are null when field names more than one column, or none
 with
 failures as (select * from {{ ref("ctl_failures") }}),
