@@ -21,6 +21,25 @@ from utils.constants import LOAD_METADATA_COLUMNS
 _ENCODING = "utf-8-sig"
 _DIALECT = {"delimiter": ",", "quotechar": '"', "doublequote": True, "escapechar": None, "skipinitialspace": False}
 
+# the loads of a file that did not fail, with their current state: each load's latest row
+_LOADS_NOT_FAILED = """
+with
+current_states as (
+    select distinct on (ctl_loads.load_id)
+        ctl_loads.load_id,
+        ctl_loads.state
+    from dw_control.ctl_loads
+    where ctl_loads.content_hash = %(content_hash)s
+    order by ctl_loads.load_id, ctl_loads.recorded_at desc
+)
+
+select
+    current_states.load_id::text,
+    current_states.state
+from current_states
+where current_states.state != 'failed'
+"""
+
 
 # a file that cannot be a load: ctl_loads gets it as refused, bronze gets no rows
 class _Refused(Exception):
@@ -42,10 +61,7 @@ def _user_file(file_path: str) -> Path:
 def _refuse_seen(connection: psycopg.Connection, content_hash: str) -> None:
     # the same file twice is one load twice
     # - a failed load is a publish that broke, with a good file: it can be sent again
-    rows = connection.execute(
-        "select load_id::text, state from dw_control.ctl_loads where content_hash = %s and state <> 'failed'",
-        (content_hash,),
-    ).fetchall()
+    rows = connection.execute(_LOADS_NOT_FAILED, {"content_hash": content_hash}).fetchall()
     if rows:
         listed = ", ".join(f"{load_id} ({state})" for load_id, state in rows)
         raise _Refused(f"the same file was loaded before: {listed}")

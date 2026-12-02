@@ -57,7 +57,7 @@ select
     failures.load_id as load_id,
     failures.load_state as load_state,
     failures.load_uri as load_uri,
-    failures.load_updated_at as load_updated_at,
+    failures.load_recorded_at as load_recorded_at,
     failures.test_invocation_id as test_invocation_id,
     failures.test_detected_at as test_detected_at,
     failures.test_status as test_status,

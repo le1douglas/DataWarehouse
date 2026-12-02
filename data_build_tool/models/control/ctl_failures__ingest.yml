@@ -11,7 +11,7 @@ models:
         description: The load's state, always refused.
       - name: load_uri
         description: Where the file came from, such as file:///user_files/webapps/journal_entries/2026-12-01-morning.csv.
-      - name: load_updated_at
+      - name: load_recorded_at
         description: When ingest refused the file.
       - name: dataset
         description: The dataset the file was sent as, as in brnz_<dataset>.

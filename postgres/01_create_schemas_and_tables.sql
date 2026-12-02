@@ -69,24 +69,27 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
 
 CREATE SCHEMA IF NOT EXISTS dw_control;
 
--- the current state of each load (landed, accepted or refused, published or failed):
+-- one row per state a load reaches (landed, accepted or refused, published or failed), append only:
+-- - its current state is its latest row
 -- - written only by airflow (load_dataset.py): a load's dbt build gets the load_id from airflow, never reads it
 -- - read by the ctl_failures views (data_build_tool/models/control), to name the load of each failure
--- - no history: airflow's run history and bronze keep it
--- - no constraints: airflow inserts each load_id once
+-- - primary key (load_id, state): a load reaches each state once. airflow writes a state only after the one before it
+--   (airflow/dags/utils/ctl_loads.py), the key also stops a task run twice at once
+-- - dataset, uri, content_hash: the same on every row of a load
 -- - dataset: the dataset the load belongs to, as in brnz_<dataset>
 -- - uri: where the load came from, such as file:///user_files/webapps/...
 -- - content_hash: the sha256 of what arrived, such as a file's bytes
 -- - refusal_reason: why ingest refused the file (a duplicate, not parsable, a header that does not match bronze),
---   null for every other load. an audit's refusal is in elementary's tables
+--   null on every other row. an audit's refusal is in elementary's tables
 CREATE TABLE IF NOT EXISTS dw_control.ctl_loads (
     load_id UUID NOT NULL,
     dataset TEXT NOT NULL,
     state TEXT NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     uri TEXT,
     content_hash TEXT,
-    refusal_reason TEXT
+    refusal_reason TEXT,
+    CONSTRAINT pk_ctl_loads PRIMARY KEY (load_id, state)
 );
 
 

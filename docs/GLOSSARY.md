@@ -107,7 +107,7 @@ A check on the content of the data that must pass before silver is published.
 _Avoid_: Test on its own, which can also mean a unit or integration test of the code
 
 **Load**:
-One file of one dataset going into the warehouse: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its state is in `dw_control.ctl_loads`.
+One file of one dataset going into the warehouse: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `dw_control.ctl_loads`, one row each: the latest is its current state.
 _Avoid_: Upload
 
 **Load metadata columns**:

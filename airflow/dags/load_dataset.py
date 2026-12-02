@@ -89,7 +89,7 @@ def load_dataset():
     # - a step whose process died is failed by airflow, so its load is still ended
     @task(**_RECORD_RETRIES)
     def accepted(load_id: str) -> None:
-        ctl_loads.record_required(load_id, "accepted")
+        ctl_loads.record(load_id, "accepted")
 
     # one_failed: audit failed, or a step before it did (upstream_failed)
     # - ingest refused the file or failed before landing it: no landed load, nothing to end
@@ -110,10 +110,10 @@ def load_dataset():
 
     @task(**_RECORD_RETRIES)
     def published(load_id: str) -> None:
-        ctl_loads.record_required(load_id, "published")
+        ctl_loads.record(load_id, "published")
 
     # one_failed: publish failed, or a step before it did
-    # - a load that was never accepted is not moved (ctl_loads.record): refused ends it
+    # - a load that was never accepted gets no failed row (ctl_loads.record): refused ends it
     @task(trigger_rule=TriggerRule.ONE_FAILED, **_RECORD_RETRIES)
     def failed(load_id: str) -> None:
         ctl_loads.record(load_id, "failed")

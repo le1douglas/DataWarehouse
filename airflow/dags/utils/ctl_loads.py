@@ -1,12 +1,52 @@
-# a load's state in dw_control.ctl_loads, written only by the load dag
+# a load's states in dw_control.ctl_loads, written only by the load dag
 # - imported as utils.ctl_loads: the dags folder is on the python path
 # - landed, then accepted or refused, then published or failed
+# - append only: one row per state, the load's current state is its latest row
 import os
 
 import psycopg
 
 # the state a load must be in to move to each state after landed
 _PREVIOUS_STATE = {"accepted": "landed", "refused": "landed", "published": "accepted", "failed": "accepted"}
+
+# states that follow a step that succeeded: the load is there, else a bug, not a state
+_REQUIRED_STATES = {"accepted", "published"}
+
+# a row for the new state, only when the load's latest row is in the state before it
+# - dataset, uri and content_hash: copied from the latest row
+_APPEND_STATE = """
+with
+latest_state as (
+    select
+        ctl_loads.load_id,
+        ctl_loads.dataset,
+        ctl_loads.state,
+        ctl_loads.uri,
+        ctl_loads.content_hash
+    from dw_control.ctl_loads
+    where ctl_loads.load_id = %(load_id)s
+    order by ctl_loads.recorded_at desc
+    limit 1
+)
+
+insert into dw_control.ctl_loads (load_id, dataset, state, uri, content_hash)
+select
+    latest_state.load_id,
+    latest_state.dataset,
+    %(state)s,
+    latest_state.uri,
+    latest_state.content_hash
+from latest_state
+where latest_state.state = %(previous_state)s
+"""
+
+_CURRENT_STATE = """
+select ctl_loads.state
+from dw_control.ctl_loads
+where ctl_loads.load_id = %(load_id)s
+order by ctl_loads.recorded_at desc
+limit 1
+"""
 
 
 def connect() -> psycopg.Connection:
@@ -21,24 +61,19 @@ def connect() -> psycopg.Connection:
     )
 
 
-def record(load_id: str, state: str) -> int:
-    # moves the load to state, only from the state before it (_PREVIOUS_STATE), returns the rows changed
-    # - a retry finds the load in state already: it is written again, no error
+def record(load_id: str, state: str) -> None:
+    # appends state to the load, only after the state before it (_PREVIOUS_STATE)
+    # - a retry finds the load in state already: nothing is written, no error
     # - refused and failed find nothing to end when an earlier step ended the load or never landed it
-    with connect() as connection, connection.cursor() as cursor:
-        cursor.execute(
-            "update dw_control.ctl_loads set state = %s, updated_at = clock_timestamp()"
-            " where load_id = %s and state in (%s, %s)",
-            (state, load_id, _PREVIOUS_STATE[state], state),
-        )
-        print(f"load {load_id}: {cursor.rowcount} rows in ctl_loads moved to {state}")
-        return cursor.rowcount
-
-
-def record_required(load_id: str, state: str) -> None:
-    # accepted and published follow a step that succeeded: the load is there, else a bug, not a state
-    if (rows := record(load_id, state)) != 1:
-        raise RuntimeError(f"load {load_id}: {rows} rows in ctl_loads to move to {state}, expected 1")
+    # - accepted and published (_REQUIRED_STATES) raise when the load is not in state after it
+    parameters = {"load_id": load_id, "state": state, "previous_state": _PREVIOUS_STATE[state]}
+    with connect() as connection:
+        rows = connection.execute(_APPEND_STATE, parameters).rowcount
+        current = connection.execute(_CURRENT_STATE, parameters).fetchone()
+    current_state = current[0] if current else None
+    print(f"load {load_id}: {rows} rows appended to ctl_loads for {state}, now {current_state}")
+    if state in _REQUIRED_STATES and current_state != state:
+        raise RuntimeError(f"load {load_id}: in {current_state} after recording {state}, expected {state}")
 
 
 def insert_load(
@@ -50,7 +85,8 @@ def insert_load(
     content_hash: str,
     refusal_reason: str | None = None,
 ) -> None:
-    # refusal_reason: only for a file ingest refused, read by ctl_failures__ingest
+    # the load's first row, landed or refused
+    # - refusal_reason: only for a file ingest refused, read by ctl_failures__ingest
     connection.execute(
         "insert into dw_control.ctl_loads (load_id, dataset, state, uri, content_hash, refusal_reason)"
         " values (%s, %s, %s, %s, %s, %s)",

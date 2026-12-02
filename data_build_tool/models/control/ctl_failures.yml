@@ -15,8 +15,8 @@ models:
         description: The load's state now (landed, accepted, refused, published, failed), not when the test ran.
       - name: load_uri
         description: Where the load came from, such as file:///user_files/webapps/journal_entries/2026-12-01-morning.csv.
-      - name: load_updated_at
-        description: When the load last changed state.
+      - name: load_recorded_at
+        description: When the load reached its current state.
       - name: test_invocation_id
         description: The dbt build that ran the test, Elementary's invocation_id.
       - name: test_detected_at
