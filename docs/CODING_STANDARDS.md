@@ -46,7 +46,7 @@ How code in this repository is named and written. Domain terms are defined in `d
 - Do not repeat logic across CTEs: compute a value once and reuse it.
 - Repeated column lists go in a Jinja `{% set %}` list and a loop.
 - `postgres/*.sql` (hand-written DDL): uppercase keywords, `CREATE ... IF NOT EXISTS`. These scripts are not formatted by any tool.
-- A bronze table declares only the columns the source sends, its primary key on `row_id`, and `INHERITS (dw_bronze.brnz_load_metadata_columns)`, which gives it the load metadata columns (`docs/GLOSSARY.md`). The list of those columns is declared three times, once per language, each naming the other two: the parent table, `LOAD_METADATA_COLUMNS` in `airflow/dags/utils/constants.py` and the `load_metadata_columns` var in `dbt_project.yml`. A change to one is a change to all three.
+- A bronze table declares only the columns the source sends, its primary key on `row_id`, and `INHERITS (dw_bronze.brnz_load_metadata_columns)`, which gives it the load metadata columns (`docs/GLOSSARY.md`). The list of those columns is declared three times, once per language, each naming the other two: the parent table, `LOAD_METADATA_COLUMNS` in `airflow/dags/utils/database/constants.py` and the `load_metadata_columns` var in `dbt_project.yml`. A change to one is a change to all three.
 - `sqlfluff` is the only SQL tool, linter and formatter: do not add another formatter next to it. The scripts in `postgres` are not formatted by any tool.
 
 

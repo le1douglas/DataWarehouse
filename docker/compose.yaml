@@ -109,14 +109,14 @@ services:
     <<: *airflow
     environment:
       <<: [*airflow_env, *dbt_env]
-    # - the publish pool, one slot (load_dataset.py). pools set creates or updates it
+    # - the publish pool, one slot (_PUBLISH_POOL in airflow/dags/utils/dbt/dbt_task.py). pools set creates or updates it
     # - dev's dbt packages, kept in the volume (compose.dev.yaml); prod has them in the image
     # - $$ leaves the variables to bash
     entrypoint: ["bash", "-c"]
     command:
       - >-
         airflow db migrate
-        && airflow pools set publish 1 "one publish to silver and gold at a time"
+        && airflow pools set publish 1 "one dbt task of the dags at a time"
         && { [ -z "$$DBT_PACKAGES_INSTALL_PATH" ] || dbt deps; }
     depends_on:
       postgres:

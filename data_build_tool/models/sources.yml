@@ -14,7 +14,7 @@ sources:
         description: The load metadata columns (row_id, load_id, load_record_number) of every bronze table. It has
                      no rows of its own; read, it returns these columns of every row of every bronze table.
   - name: dw_control
-    description: The state of the pipeline, written only by Airflow (airflow/dags/utils/ctl_loads.py).
+    description: The state of the pipeline, written only by Airflow (airflow/dags/utils/control/ctl_loads.py).
     tables:
       # read only by the ctl_failures views: nothing in a load's build reads it
       - name: ctl_loads

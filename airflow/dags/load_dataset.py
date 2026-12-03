@@ -4,35 +4,25 @@
 #   as a var. only the ctl_failures views read it
 # - every run ends its load
 # - each state write is a task run on the step's outcome: a load stays open only if that task fails, retries included
-# - a load left open blocks no other load, only the same file sent again (ingest_csv._refuse_seen)
+# - a load left open blocks no other load, only the same file sent again (ingest_file._refuse_seen)
 # - audit and publish are one dbt build each: which model or test failed is in the task's log
-import os
 from datetime import timedelta
+from functools import partial
 from uuid import uuid7
 
-from airflow.providers.standard.operators.bash import BashOperator
 from airflow.sdk import Param, TriggerRule, dag, get_current_context, task
-from utils import ctl_loads, ingest_csv
+from utils.control import ctl_loads
+from utils.dbt.dbt_task import DBT_STATE_FOLDER_LOAD, dbt_task, restore_keys
+from utils.ingestion import csv_file, ingest_file, user_files
 
 # the name gives the bronze table (brnz_<dataset>) and the dbt models (stg_, slvr_<dataset>)
 _DATASETS = ["journal_entries", "plants_batches"]
-
-# one slot, shared with refresh_gold, so it never builds or alters a gold table during a publish. created by
-# airflow-init (docker/compose.yaml)
-_PUBLISH_POOL = "publish"
-
-# what the load's dbt builds write, its own role in the dbt-state volume (x-dbt-env in docker/compose.yaml)
-# - one load at a time, so one folder
-_DBT_FOLDERS = "--target-path $DBT_STATE_DIR/load/target --log-path $DBT_STATE_DIR/load/logs"
 
 # the run's load_id, to dbt as a var: staging selects only that load (macros/is_selected_load.sql)
 # - a var changes dbt's parse, so the load's folder parses the whole project again once per load: a few seconds
 # - rendered by airflow into the command, so the task's rendered template shows the uuid
 # - quoted, so yaml reads the uuid as text. not an f-string: the braces stay as written
 _DBT_LOAD_VAR = "--vars \"{load_id: '{{ ti.xcom_pull(task_ids='make_load_id') }}'}\""
-
-# the dbt_constraints tests, the only ones with these names: gold's keys
-_KEY_TESTS = "test_name:primary_key test_name:unique_key test_name:foreign_key"
 
 
 # a state write is a task of its own, retried: a database blip delays it, it does not leave the load open
@@ -69,20 +59,22 @@ def load_dataset():
     @task
     def ingest(load_id: str) -> None:
         # the file to bronze and its landed row in ctl_loads, or refused_at_ingest with no rows
+        # - a csv file in the user files folder
         params = get_current_context()["params"]
-        ingest_csv.ingest(params["dataset"], load_id, params["file_path"])
+        ingest_file.ingest(
+            params["dataset"],
+            load_id,
+            uri=user_files.uri(params["file_path"]),
+            fetch=partial(user_files.read, params["file_path"]),
+            parse=csv_file.parse,
+        )
 
     # the staging view of the load and every data test of it
     # - any failure, a data test or a dbt error, refuses the whole load: the file is fixed and sent again
     # - what failed is in dw_control.ctl_failures__rows and ctl_failures__load
     # - params.dataset is one of _DATASETS: airflow checks the params when the run starts
-    # - dbt reads the project from the folder it runs in (DBT_PROJECT_DIR: docker/pipeline/Dockerfile)
     # - the view keeps the load_id until the next audit: publish reads it from there
-    audit = BashOperator(
-        task_id="audit",
-        bash_command=f"dbt build --select stg_{{{{ params.dataset }}}} {_DBT_LOAD_VAR} {_DBT_FOLDERS}",
-        cwd=os.environ["DBT_PROJECT_DIR"],
-    )
+    audit = dbt_task("audit", "build --select stg_{{ params.dataset }}", DBT_STATE_FOLDER_LOAD, _DBT_LOAD_VAR)
 
     # each state write is a task run on the step's outcome, not a callback
     # - a task is kept in airflow's database: after a crash or a restart it still runs, a callback may never run
@@ -101,11 +93,11 @@ def load_dataset():
     # silver takes the accepted load from the staging view, then gold is built on it
     # - the same var as audit, so this build parses nothing again
     # - a failure fails the load: silver may hold it already, so a person looks before the file is sent again
-    publish = BashOperator(
-        task_id="publish",
-        bash_command=f"dbt build --select slvr_{{{{ params.dataset }}}}+ {_DBT_LOAD_VAR} {_DBT_FOLDERS}",
-        cwd=os.environ["DBT_PROJECT_DIR"],
-        pool=_PUBLISH_POOL,
+    publish = dbt_task(
+        "publish",
+        "build --select slvr_{{ params.dataset }}+",
+        DBT_STATE_FOLDER_LOAD,
+        _DBT_LOAD_VAR,
     )
 
     @task(**_RECORD_RETRIES)
@@ -118,19 +110,11 @@ def load_dataset():
     def failed(load_id: str) -> None:
         ctl_loads.record(load_id, "failed")
 
-    # gold's keys back after a failed publish: its dbt_constraints dropped the keys of each gold table it rebuilds,
-    # and adds back only those whose test ran and passed in it
+    # gold's keys back after a failed publish
     # - on publish's outcome, not after failed: a failed state write does not skip it
     # - one_failed also runs it after a refused load: gold is untouched, it adds nothing
-    # - dbt test builds nothing, so it drops no key. a key whose test fails stays missing and fails the task
     # - the load's var and folder: the project parsed by audit is reused
-    restore_keys = BashOperator(
-        task_id="restore_keys",
-        bash_command=f"dbt test --select {_KEY_TESTS} {_DBT_LOAD_VAR} {_DBT_FOLDERS}",
-        cwd=os.environ["DBT_PROJECT_DIR"],
-        pool=_PUBLISH_POOL,
-        trigger_rule=TriggerRule.ONE_FAILED,
-    )
+    keys_restored = restore_keys(DBT_STATE_FOLDER_LOAD, _DBT_LOAD_VAR)
 
     # make_load_id first: ingest and every state write need the load_id
     # - refused also follows accepted: a load whose accepted could not be written is refused, not left open
@@ -139,7 +123,7 @@ def load_dataset():
     accepted_load = accepted(load_id)
     ingest(load_id) >> audit >> accepted_load >> publish >> published(load_id)
     [audit, accepted_load] >> refused(load_id)
-    publish >> [failed(load_id), restore_keys]
+    publish >> [failed(load_id), keys_restored]
 
 
 load_dataset()

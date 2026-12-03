@@ -1,0 +1,34 @@
+# the user files folder: every file a person or a program hands on (USER_FILES_DIR in the env file)
+# - imported as utils.ingestion.user_files: the dags folder is on the python path
+# - mounted at USER_FILES_MOUNT (docker/compose.yaml): the env file picks dev's or prod's folder, not the code
+# - a file_path is relative to the folder
+import os
+from pathlib import Path
+
+from utils.ingestion.refused import Refused
+
+
+def _root() -> Path:
+    return Path(os.environ["USER_FILES_MOUNT"]).resolve()
+
+
+def _path(file_path: str) -> Path:
+    return (_root() / file_path).resolve()
+
+
+def uri(file_path: str) -> str:
+    # the uri of the path asked for, even when no file is there
+    return _path(file_path).as_uri()
+
+
+def read(file_path: str) -> bytes:
+    # the file's content
+    # - the file must be inside the folder, and be there
+    # - a typo is refused like any other file ingest cannot take
+    root = _root()
+    path = _path(file_path)
+    if not path.is_relative_to(root):
+        raise Refused(f"{file_path} is outside the user files folder {root}")
+    if not path.is_file():
+        raise Refused(f"{path} is missing or not a file")
+    return path.read_bytes()

@@ -3,7 +3,7 @@
 -- from an editor's SQL tab, a failure leaves the transaction open: run ROLLBACK
 --
 -- creates only what dbt does not:
--- - dw_bronze and its tables, which the load dag ingests into (airflow/dags/utils/ingest_csv.py)
+-- - dw_bronze and its tables, which the load dag ingests into (airflow/dags/utils/ingestion/ingest_file.py)
 -- - dw_control
 -- dbt creates the other schemas and the staging views in dw_bronze
 
@@ -20,7 +20,7 @@ END $$;
 CREATE SCHEMA IF NOT EXISTS dw_bronze;
 
 -- the load metadata columns (docs/GLOSSARY.md): every bronze table inherits them, the source never sends them
--- - the same list as LOAD_METADATA_COLUMNS (airflow/dags/utils/constants.py) and the load_metadata_columns var
+-- - the same list as LOAD_METADATA_COLUMNS (airflow/dags/utils/database/constants.py) and the load_metadata_columns var
 --   (data_build_tool/dbt_project.yml)
 -- - row_id is set here, since the file does not send it
 -- - load_id and load_record_number have no default: ingest writes the load dag's load_id and each row's place in
@@ -75,7 +75,7 @@ CREATE SCHEMA IF NOT EXISTS dw_control;
 -- - written only by airflow (load_dataset.py): a load's dbt build gets the load_id from airflow, never reads it
 -- - read by the ctl_failures views (data_build_tool/models/control), to name the load of each failure
 -- - primary key (load_id, state): a load reaches each state once. airflow writes a state only after the one before it
---   (airflow/dags/utils/ctl_loads.py), the key also stops a task run twice at once
+--   (airflow/dags/utils/control/ctl_loads.py), the key also stops a task run twice at once
 -- - dataset, uri, content_hash: the same on every row of a load
 -- - dataset: the dataset the load belongs to, as in brnz_<dataset>
 -- - uri: where the load came from, such as file:///user_files/webapps/...
