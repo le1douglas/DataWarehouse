@@ -41,12 +41,6 @@ models:
           config:
             meta:
               description: date_flower_end must be later than date_flower_start
-      - elementary.expression_is_true_with_context:
-          arguments:
-            expression: length(strain) <= 50
-          config:
-            meta:
-              description: strain is longer than 50 characters
     columns:
       - name: row_id
         data_type: uuid
@@ -72,6 +66,16 @@ models:
               config:
                 meta:
                   description: strain is missing
+          # at most 50 characters, as a regex: a column test, so the failure names strain as its field
+          # - elementary's expression_is_true puts the column first (strain <expression>): no room for length()
+          # - dbt_expectations' length test returns no row_id
+          # - . matches any character, newlines too, and counts characters, not bytes, as length() does
+          - elementary.expect_column_values_to_match_regex_with_context:
+              arguments:
+                regex: "^.{0,50}$"
+              config:
+                meta:
+                  description: strain is longer than 50 characters
       - name: pp_number
         data_type: text
         data_tests:
