@@ -9,6 +9,10 @@ models:
         description: The load, as in ctl_loads.
       - name: load_state
         description: The load's state, always refused_at_ingest.
+      - name: load_state_description
+        description: Why ingest refused the file, such as missing or outside the user files folder, the same file was
+                    loaded before, cannot be parsed, or the header does not match dw_bronze.brnz_journal_entries with
+                    the missing and extra columns.
       - name: load_uri
         description: Where the file came from, such as file:///user_files/webapps/journal_entries/2026-12-01-morning.csv.
                     For a bad path, the path asked for, where no file was.
@@ -16,7 +20,3 @@ models:
         description: When ingest refused the file.
       - name: dataset
         description: The dataset the file was sent as, as in brnz_<dataset>.
-      - name: refusal_reason
-        description: Why ingest refused the file, such as missing or outside the user files folder, the same file was
-                    loaded before, cannot be parsed, or the header does not match dw_bronze.brnz_journal_entries with
-                    the missing and extra columns.

@@ -10,6 +10,9 @@ models:
         description: The load the test judged, as in ctl_loads.
       - name: load_state
         description: The load's state now (landed, accepted, refused, published, failed, refused_at_ingest), not when the test ran.
+      - name: load_state_description
+        description: The load's state now in words, such as 3 data tests failed on 21 rows, 1 file failures. Null
+                    when nothing was found to describe it.
       - name: load_uri
         description: Where the load came from, such as file:///user_files/webapps/journal_entries/2026-12-01-morning.csv.
       - name: load_recorded_at
@@ -24,6 +27,9 @@ models:
         description: The test's short name, such as expect_table_row_count_to_equal.
       - name: test_description
         description: The message the user sees, the test's meta.description as the project has it now.
+      - name: test_output_raw
+        description: Everything the test run returned, a json array in the order Elementary stored it. Null for an
+                    error or a skip, which return nothing.
       - name: dataset
         description: The dataset of the load, as in brnz_<dataset>.
       - name: model
@@ -33,6 +39,3 @@ models:
                     for a test that names none, such as a row count.
       - name: error_message
         description: Why the test could not run, dbt's error, for an error. Null otherwise.
-      - name: test_output
-        description: What the test returned, a json array in the order Elementary stored it. Null for an error or a
-                    skip.

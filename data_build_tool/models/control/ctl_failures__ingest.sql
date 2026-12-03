@@ -8,13 +8,13 @@ loads as (select * from {{ source("dw_control", "ctl_loads") }})
 select
     loads.load_id as load_id,
     loads.state as load_state,
+    loads.state_description as load_state_description,
     loads.uri as load_uri,
     loads.recorded_at as load_recorded_at,
-    loads.dataset as dataset,
-    loads.refusal_reason as refusal_reason
+    loads.dataset as dataset
 
 from loads
 -- the load's only row: no state follows it
 where loads.state = 'refused_at_ingest'
--- the latest first: 4 is load_recorded_at
-order by 4 desc
+-- the latest first: 5 is load_recorded_at
+order by 5 desc

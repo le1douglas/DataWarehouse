@@ -9,8 +9,6 @@ failures as (select * from {{ ref("ctl_failures") }}),
 
 elementary_test_results as (select * from {{ ref("elementary", "elementary_test_results") }}),
 
-test_result_rows as (select * from {{ ref("elementary", "test_result_rows") }}),
-
 -- why the test could not run: dbt's error, as elementary keeps it
 -- - for a fail or warn elementary only repeats the count ("Got 1 result"), so it is left out
 assign_error_message as (
@@ -20,22 +18,12 @@ assign_error_message as (
     from failures
     inner join elementary_test_results on failures.elementary_test_results_id = elementary_test_results.id
     where failures.test_status = 'error'
-),
-
--- what the test returned, in the order elementary stored it. none for an error or a skip
-collect_test_output as (
-    select
-        failures.elementary_test_results_id,
-        jsonb_agg(test_result_rows.result_row::jsonb order by test_result_rows.row_index) as test_output
-    from failures
-    inner join test_result_rows using (elementary_test_results_id)
-    where not failures.is_single_row
-    group by 1
 )
 
 select
     failures.load_id as load_id,
     failures.load_state as load_state,
+    failures.load_state_description as load_state_description,
     failures.load_uri as load_uri,
     failures.load_recorded_at as load_recorded_at,
     failures.test_invocation_id as test_invocation_id,
@@ -43,16 +31,15 @@ select
     failures.test_status as test_status,
     failures.test_name as test_name,
     failures.test_description as test_description,
+    failures.test_output_raw as test_output_raw,
     failures.dataset as dataset,
     -- not a keyword in postgres, only in sqlfluff's list
     failures.model as model,  -- noqa: RF04
     failures.field as field,
-    assign_error_message.error_message as error_message,
-    collect_test_output.test_output as test_output
+    assign_error_message.error_message as error_message
 
 from failures
 left join assign_error_message using (elementary_test_results_id)
-left join collect_test_output using (elementary_test_results_id)
 where not failures.is_single_row
--- the latest first: 6 is test_detected_at
-order by 6 desc
+-- the latest first: 7 is test_detected_at
+order by 7 desc

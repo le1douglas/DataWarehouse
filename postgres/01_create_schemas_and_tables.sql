@@ -80,8 +80,9 @@ CREATE SCHEMA IF NOT EXISTS dw_control;
 -- - dataset: the dataset the load belongs to, as in brnz_<dataset>
 -- - uri: where the load came from, such as file:///user_files/webapps/...
 -- - content_hash: the sha256 of what arrived, such as a file's bytes. null for a bad path: no file to hash
--- - refusal_reason: why ingest refused the file (a bad path, a duplicate, not parsable, a header that does not match
---   bronze), on the refused_at_ingest row, null on every other row. an audit's refusal is in elementary's tables
+-- - state_description: the state in words, for people, such as 40 rows stored in bronze, or why ingest refused the
+--   file (a bad path, a duplicate, not parsable, a header that does not match bronze). null when nothing was found
+--   to describe it. an audit's failures in detail are in the ctl_failures views
 CREATE TABLE IF NOT EXISTS dw_control.ctl_loads (
     load_id UUID NOT NULL,
     dataset TEXT NOT NULL,
@@ -89,7 +90,7 @@ CREATE TABLE IF NOT EXISTS dw_control.ctl_loads (
     recorded_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     uri TEXT,
     content_hash TEXT,
-    refusal_reason TEXT,
+    state_description TEXT,
     CONSTRAINT pk_ctl_loads PRIMARY KEY (load_id, state)
 );
 

@@ -56,6 +56,7 @@ assign_values as (
 select
     failures.load_id as load_id,
     failures.load_state as load_state,
+    failures.load_state_description as load_state_description,
     failures.load_uri as load_uri,
     failures.load_recorded_at as load_recorded_at,
     failures.test_invocation_id as test_invocation_id,
@@ -63,6 +64,7 @@ select
     failures.test_status as test_status,
     failures.test_name as test_name,
     failures.test_description as test_description,
+    failures.test_output_raw as test_output_raw,
     failures.dataset as dataset,
     -- not a keyword in postgres, only in sqlfluff's list
     failures.model as model,  -- noqa: RF04
@@ -79,5 +81,5 @@ inner join failures using (elementary_test_results_id)
 left join collect_source_rows using (row_id)
 left join load_metadata_columns using (row_id)
 left join assign_values using (elementary_test_results_id, row_id)
--- the latest first: 6 is test_detected_at
-order by 6 desc
+-- the latest first: 7 is test_detected_at
+order by 7 desc

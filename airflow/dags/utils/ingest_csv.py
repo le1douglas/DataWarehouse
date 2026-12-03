@@ -141,7 +141,9 @@ def ingest(dataset: str, load_id: str, file_path: str) -> None:
         # landed and the rows in one transaction: either both are there or neither
         # - copy names the columns in the header's order. row_id takes its default
         # - load_record_number: 1 for the first row after the header. a value with a line break is still one row
-        ctl_loads.insert_load(connection, load_id, dataset, "landed", uri, content_hash)
+        ctl_loads.insert_load(
+            connection, load_id, dataset, "landed", uri, content_hash, f"{len(rows)} rows stored in bronze"
+        )
         copy_sql = sql.SQL("copy dw_bronze.{table} ({columns}) from stdin").format(
             table=sql.Identifier(f"brnz_{dataset}"),
             columns=sql.SQL(", ").join(map(sql.Identifier, ["load_id", "load_record_number", *header])),

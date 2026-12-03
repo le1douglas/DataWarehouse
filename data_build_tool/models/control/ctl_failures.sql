@@ -19,7 +19,8 @@ pick_current_state as (
         loads.dataset,
         loads.state,
         loads.uri,
-        loads.recorded_at
+        loads.recorded_at,
+        loads.state_description
     from loads
     -- 1 is load_id, 5 is recorded_at
     order by 1 asc, 5 desc
@@ -33,7 +34,8 @@ assign_load as (
         pick_current_state.dataset,
         pick_current_state.state,
         pick_current_state.uri,
-        pick_current_state.recorded_at
+        pick_current_state.recorded_at,
+        pick_current_state.state_description
     from elementary_test_results
     inner join dbt_invocations using (invocation_id)
     inner join
@@ -118,12 +120,23 @@ assign_is_single_row as (
                 and test_result_rows.result_row::jsonb ? 'row_id'
         ) as is_single_row
     from elementary_test_results
+),
+
+-- everything the run returned, in the order elementary stored it. none for an error or a skip
+collect_test_output as (
+    select
+        elementary_test_results.id,
+        jsonb_agg(test_result_rows.result_row::jsonb order by test_result_rows.row_index) as test_output_raw
+    from elementary_test_results
+    inner join test_result_rows on elementary_test_results.id = test_result_rows.elementary_test_results_id
+    group by 1
 )
 
 select
     elementary_test_results.id as elementary_test_results_id,
     assign_load.load_id as load_id,
     assign_load.state as load_state,
+    assign_load.state_description as load_state_description,
     assign_load.uri as load_uri,
     assign_load.recorded_at as load_recorded_at,
     convert_to_text.invocation_id as test_invocation_id,
@@ -131,6 +144,7 @@ select
     convert_to_text.status as test_status,
     convert_to_text.test_short_name as test_name,
     assign_description.description as test_description,
+    collect_test_output.test_output_raw as test_output_raw,
     assign_load.dataset as dataset,
     -- not a keyword in postgres, only in sqlfluff's list
     convert_to_text.table_name as model,  -- noqa: RF04
@@ -145,4 +159,5 @@ left join assign_field using (id)
 left join convert_to_text using (id)
 left join convert_detected_at using (id)
 left join assign_is_single_row using (id)
+left join collect_test_output using (id)
 where elementary_test_results.status != 'pass'
