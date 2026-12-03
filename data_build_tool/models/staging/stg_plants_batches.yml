@@ -14,10 +14,11 @@ models:
             meta:
               description: the file must have at least one row
       # the business key, read from slvr_plants_batches.yml
+      # - its fields named in the description too, as the failure names none: change both together
       - unique_business_key_in_load_and_silver:
           config:
             meta:
-              description: another plants batch in this load has the same business key
+              description: another plants batch in this file has this pp_number
       - warn_overwritten_rows
       # a room holds one plants batch at a time. the dates are planned, so only identical flowering dates are
       # refused, not overlapping ones

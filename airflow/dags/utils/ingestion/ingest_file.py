@@ -11,25 +11,21 @@ import psycopg
 from psycopg import sql
 
 from utils.control import ctl_loads
-from utils.database import LOAD_METADATA_COLUMNS, connect, read_query
+from utils.database import connect, get_bronze_column_names
 from utils.ingestion.refused_at_ingest import RefusedAtIngest
-
-# the queries, in sql/ next to this file
-_BRONZE_COLUMNS = read_query(__file__, "bronze_columns")
 
 
 def _refuse_seen(connection: psycopg.Connection, content_hash: str) -> None:
     # the same file twice is one load twice
     # - a failed load is a publish that broke, with a good file: it can be sent again
-    if loads := ctl_loads.loads_not_failed(connection, content_hash):
+    if loads := ctl_loads.read_loads_not_failed(connection, content_hash):
         listed = ", ".join(f"{load_id} ({state})" for load_id, state in loads)
         raise RefusedAtIngest(f"the same file was loaded before: {listed}")
 
 
 def _check_header(connection: psycopg.Connection, dataset: str, header: list[str]) -> None:
     # the header holds bronze's columns, each once, in any order, without the load metadata columns
-    columns = connection.execute(_BRONZE_COLUMNS, {"table_name": f"brnz_{dataset}"}).fetchall()
-    bronze = {name for (name,) in columns} - set(LOAD_METADATA_COLUMNS)
+    bronze = set(get_bronze_column_names(connection, dataset))
     problems = []
     if missing := sorted(bronze - set(header)):
         problems.append(f"missing {missing}")

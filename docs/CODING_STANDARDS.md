@@ -56,7 +56,8 @@ How code in this repository is named and written. Domain terms are defined in `d
 - Comments are lowercase `# ` lines above the code they explain.
 - Database errors are caught per exception type, printed with context, and re-raised.
 - A function used only inside its module starts with `_`.
-- A query is a `.sql` file of its own in a `sql/` folder next to the module that runs it, read once at import with `read_query` (`airflow/dags/utils/database.py`), its comment as `--` lines at the top. Values are psycopg parameters, `%(name)s`, never pasted into the text; a table that changes per call is a `{name}` filled with `psycopg.sql.Identifier`. Only SQL that code puts together (the `copy` of `ingest`, with the header's columns) stays in Python. sqlfluff lints them from `airflow/dags` (`cd airflow/dags && sqlfluff lint .`), whose `.sqlfluff` swaps the dbt templater for psycopg's parameters; a new parameter gets a sample value there.
+- A function is named with a verb, where one fits: `get_bronze_column_names`, `read_query`, `draw_walk_page`.
+- A query is a `.sql` file of its own in a `sql/` folder next to the module that runs it, read once at import with `read_query` (`airflow/dags/utils/database.py`), its comment as `--` lines at the top. A query more than one goal reads is a string in `database.py` instead, with a function of its own (`get_bronze_column_names`). Values are psycopg parameters, `%(name)s`, never pasted into the text; a table that changes per call is a `{name}` filled with `psycopg.sql.Identifier`. Only SQL that code puts together (the `copy` of `ingest`, with the header's columns) stays in Python. sqlfluff lints them from `airflow/dags` (`cd airflow/dags && sqlfluff lint .`), whose `.sqlfluff` swaps the dbt templater for psycopg's parameters; a new parameter gets a sample value there.
 
 ## Webapps
 

@@ -109,7 +109,7 @@ services:
     <<: *airflow
     environment:
       <<: [*airflow_env, *dbt_env]
-    # - the publish pool, one slot (_PUBLISH_POOL in airflow/dags/utils/dbt/dbt_task.py). pools set creates or updates it
+    # - the publish pool, one slot (_PUBLISH_POOL in airflow/dags/utils/dbt_task.py). pools set creates or updates it
     # - dev's dbt packages, kept in the volume (compose.dev.yaml); prod has them in the image
     # - $$ leaves the variables to bash
     entrypoint: ["bash", "-c"]

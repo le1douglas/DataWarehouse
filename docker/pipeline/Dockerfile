@@ -69,7 +69,8 @@ RUN install -d /usr/share/postgresql-common/pgdg \
     && rm -rf /var/lib/apt/lists/*
 
 # one venv per app, from its own requirements file, and one for the dev tools
-# - pytest goes into the webapps venv, so it can import the web apps
+# - pytest goes into each venv whose code it tests, so it can import that code: the web apps, and the dags' utils
+# - airflow's constraints pin none of pytest's own libraries, and it moves none of their pins
 COPY docker/webapps/requirements-webapps.txt /tmp/requirements/webapps.txt
 COPY docker/pipeline/requirements-tools.txt /tmp/requirements/tools.txt
 COPY docker/pipeline/requirements-pytest.txt /tmp/requirements/pytest.txt
@@ -77,7 +78,9 @@ RUN for venv in webapps tools; do \
         python -m venv /opt/venvs/$venv \
         && /opt/venvs/$venv/bin/pip install --no-cache-dir -r /tmp/requirements/$venv.txt || exit 1; \
     done \
-    && /opt/venvs/webapps/bin/pip install --no-cache-dir -r /tmp/requirements/pytest.txt \
+    && for venv in webapps airflow; do \
+        /opt/venvs/$venv/bin/pip install --no-cache-dir -r /tmp/requirements/pytest.txt || exit 1; \
+    done \
     && rm -rf /tmp/requirements
 
 # webapps first, so "python" and "pytest" are the web apps'. each tool still runs with its own venv's python

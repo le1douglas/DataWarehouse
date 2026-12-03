@@ -10,9 +10,11 @@ from datetime import timedelta
 from functools import partial
 from uuid import uuid7
 
+from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.sdk import Param, TriggerRule, dag, get_current_context, task
 from utils.control import ctl_loads
-from utils.dbt.dbt_task import DBT_STATE_FOLDER_LOAD, dbt_task, restore_keys
+from utils.dbt_task import DBT_STATE_FOLDER_LOAD, make_dbt_task, restore_keys
+from utils.failures_feedback import failures_report
 from utils.ingestion import csv_file, ingest_file, user_files
 
 # the name gives the bronze table (brnz_<dataset>) and the dbt models (stg_, slvr_<dataset>)
@@ -64,7 +66,7 @@ def load_dataset():
         ingest_file.ingest(
             params["dataset"],
             load_id,
-            uri=user_files.uri(params["file_path"]),
+            uri=user_files.get_uri(params["file_path"]),
             fetch=partial(user_files.read, params["file_path"]),
             parse=csv_file.parse,
         )
@@ -74,7 +76,7 @@ def load_dataset():
     # - what failed is in dw_control.ctl_failures__rows and ctl_failures__load
     # - params.dataset is one of _DATASETS: airflow checks the params when the run starts
     # - the view keeps the load_id until the next audit: publish reads it from there
-    audit = dbt_task("audit", "build --select stg_{{ params.dataset }}", DBT_STATE_FOLDER_LOAD, _DBT_LOAD_VAR)
+    audit = make_dbt_task("audit", "build --select stg_{{ params.dataset }}", DBT_STATE_FOLDER_LOAD, _DBT_LOAD_VAR)
 
     # each state write is a task run on the step's outcome, not a callback
     # - a task is kept in airflow's database: after a crash or a restart it still runs, a callback may never run
@@ -93,7 +95,7 @@ def load_dataset():
     # silver takes the accepted load from the staging view, then gold is built on it
     # - the same var as audit, so this build parses nothing again
     # - a failure fails the load: silver may hold it already, so a person looks before the file is sent again
-    publish = dbt_task(
+    publish = make_dbt_task(
         "publish",
         "build --select slvr_{{ params.dataset }}+",
         DBT_STATE_FOLDER_LOAD,
@@ -116,14 +118,32 @@ def load_dataset():
     # - the load's var and folder: the project parsed by audit is reused
     keys_restored = restore_keys(DBT_STATE_FOLDER_LOAD, _DBT_LOAD_VAR)
 
+    # what the load sends back to the webapp that sent its file, as the xcom return_value
+    # (.scratch/report-failures/spec.md)
+    # - all_done: after every task that ends the load, whatever their outcome, so it reads the state the run ended with
+    # - the retries of the state writes: a database blip delays it. still failing, the run has no report
+    # - multiple_outputs off: airflow infers it from a dict's annotation, and would push each key as an xcom of its own
+    @task(trigger_rule=TriggerRule.ALL_DONE, multiple_outputs=False, **_RECORD_RETRIES)
+    def report_failures(load_id: str) -> failures_report.FailuresReport:
+        return failures_report.make_report(load_id)
+
+    # the run's outcome: airflow judges a run by its last tasks
+    # - report_failures succeeds whatever the load's outcome: alone, a refused load would make the run succeed
+    # - upstream_failed when published did not run or failed, so the run fails
+    load_published = EmptyOperator(task_id="load_published")
+
     # make_load_id first: ingest and every state write need the load_id
     # - refused also follows accepted: a load whose accepted could not be written is refused, not left open
-    # - published stays a last task: when any step fails it is upstream_failed, so the run fails
+    # - the last tasks: load_published, which decides the run's outcome, and report_failures
     load_id = make_load_id()
     accepted_load = accepted(load_id)
-    ingest(load_id) >> audit >> accepted_load >> publish >> published(load_id)
-    [audit, accepted_load] >> refused(load_id)
-    publish >> [failed(load_id), keys_restored]
+    published_load = published(load_id)
+    refused_load = refused(load_id)
+    failed_load = failed(load_id)
+    ingest(load_id) >> audit >> accepted_load >> publish >> published_load >> load_published
+    [audit, accepted_load] >> refused_load
+    publish >> [failed_load, keys_restored]
+    [published_load, refused_load, failed_load, keys_restored] >> report_failures(load_id)
 
 
 load_dataset()

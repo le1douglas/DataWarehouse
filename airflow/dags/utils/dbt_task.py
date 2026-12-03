@@ -1,5 +1,5 @@
 # a dbt command as an airflow task: what the dags that run dbt share
-# - imported as utils.dbt.dbt_task: the dags folder is on the python path
+# - imported as utils.dbt_task: the dags folder is on the python path
 import os
 
 from airflow.providers.standard.operators.bash import BashOperator
@@ -30,7 +30,9 @@ DBT_STATE_FOLDER_INTERACTIVE = "$DBT_STATE_DIR/interactive"
 _KEY_TESTS = "test_name:primary_key test_name:unique_key test_name:foreign_key"
 
 
-def dbt_task(task_id: str, command: str, dbt_state_output_folder: str, dbt_vars: str = "", **kwargs) -> BashOperator:
+def make_dbt_task(
+    task_id: str, command: str, dbt_state_output_folder: str, dbt_vars: str = "", **kwargs
+) -> BashOperator:
     # command: the dbt command without dbt, such as "build --select ...", templated by airflow
     # dbt_state_output_folder: where dbt writes its target and logs, one of the DBT_STATE_FOLDER_* of the dag's role
     # dbt_vars: the --vars of a load (load_dataset), empty otherwise
@@ -56,7 +58,7 @@ def restore_keys(dbt_state_output_folder: str, dbt_vars: str = "") -> BashOperat
     # - dbt test builds nothing, so it drops no key. a key whose test fails stays missing and fails the task
     # - dbt_vars: the dag's, as on its other dbt tasks. with a load's, a key test that fails is in the
     #   ctl_failures views under that load
-    return dbt_task(
+    return make_dbt_task(
         "restore_keys",
         f"test --select {_KEY_TESTS}",
         dbt_state_output_folder,

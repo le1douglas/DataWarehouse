@@ -10,6 +10,17 @@ import psycopg
 #   load_metadata_columns var (data_build_tool/dbt_project.yml)
 LOAD_METADATA_COLUMNS = ("row_id", "load_id", "load_record_number")
 
+# the columns of a bronze table, in its order
+# - a string here, not a sql/ file: more than one goal reads it (ingestion, failures_feedback)
+_BRONZE_COLUMNS = """
+select columns.column_name
+from information_schema.columns
+where
+    columns.table_schema = 'dw_bronze'
+    and columns.table_name = %(table_name)s
+order by columns.ordinal_position
+"""
+
 
 def connect() -> psycopg.Connection:
     # dbt's connection (data_build_tool/profiles.yml), set on the scheduler (docker/compose.yaml)
@@ -21,6 +32,12 @@ def connect() -> psycopg.Connection:
         user=os.environ["DBT_USER"],
         password=os.environ["DBT_ENV_SECRET_PASSWORD"],
     )
+
+
+def get_bronze_column_names(connection: psycopg.Connection, dataset: str) -> list[str]:
+    # the columns of brnz_<dataset> a file sends: without the load metadata columns
+    columns = connection.execute(_BRONZE_COLUMNS, {"table_name": f"brnz_{dataset}"}).fetchall()
+    return [name for (name,) in columns if name not in LOAD_METADATA_COLUMNS]
 
 
 def read_query(module_file: str, name: str) -> str:

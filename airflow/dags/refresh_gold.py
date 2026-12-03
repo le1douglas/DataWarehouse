@@ -6,7 +6,7 @@ from datetime import datetime
 
 from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.sdk import dag
-from utils.dbt.dbt_task import DBT_STATE_FOLDER_METADATA_EXPORT, dbt_task, restore_keys
+from utils.dbt_task import DBT_STATE_FOLDER_METADATA_EXPORT, make_dbt_task, restore_keys
 
 
 @dag(
@@ -25,7 +25,7 @@ def refresh_gold():
     # - silver is not touched, so no load is published
     # - dbt_constraints drops the keys of each gold table, and adds back each one whose test passed in this build
     # - a failed model leaves its keys missing: restore_keys adds them back
-    gold = dbt_task("gold", "build --select path:models/gold", DBT_STATE_FOLDER_METADATA_EXPORT)
+    gold = make_dbt_task("gold", "build --select path:models/gold", DBT_STATE_FOLDER_METADATA_EXPORT)
 
     # gold's keys back after a failed gold build, as load_dataset's restore_keys after a failed publish
     # - the same folder: its run_results.json replaces the failed build's, whose failure stays in the gold task's log

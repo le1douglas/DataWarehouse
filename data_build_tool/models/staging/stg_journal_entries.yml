@@ -17,10 +17,11 @@ models:
             meta:
               description: the file must have 40 rows (10 rooms with 4 measurements each)
       # the business key, read from slvr_journal_entries.yml
+      # - its fields named in the description too, as the failure names none: change both together
       - unique_business_key_in_load_and_silver:
           config:
             meta:
-              description: another journal entry in this load has the same business key
+              description: another journal entry in this file has the same date_time and absolute_position
       - warn_overwritten_rows
       # one reading per position per day, within the load and against silver, whatever its reading_status: a skipped
       # position is that day's entry, and is never taken again the same day

@@ -15,7 +15,6 @@ load_id = '00000000-0000-0000-0000-000000000000'
 previous_state = 'landed'
 state = 'accepted'
 state_description = 'state_description'
-table_name = 'brnz_dataset'
 uri = 'uri'
 silver = slvr_dataset
 

@@ -64,6 +64,6 @@ def insert_load(
     )
 
 
-def loads_not_failed(connection: psycopg.Connection, content_hash: str) -> list[tuple[str, str]]:
+def read_loads_not_failed(connection: psycopg.Connection, content_hash: str) -> list[tuple[str, str]]:
     # the loads of a file, by its content_hash, that did not fail: (load_id, current state)
     return connection.execute(_LOADS_NOT_FAILED, {"content_hash": content_hash}).fetchall()
