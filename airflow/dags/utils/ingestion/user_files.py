@@ -5,7 +5,7 @@
 import os
 from pathlib import Path
 
-from utils.ingestion.refused import Refused
+from utils.ingestion.refused_at_ingest import RefusedAtIngest
 
 
 def _root() -> Path:
@@ -28,7 +28,7 @@ def read(file_path: str) -> bytes:
     root = _root()
     path = _path(file_path)
     if not path.is_relative_to(root):
-        raise Refused(f"{file_path} is outside the user files folder {root}")
+        raise RefusedAtIngest(f"{file_path} is outside the user files folder {root}")
     if not path.is_file():
-        raise Refused(f"{path} is missing or not a file")
+        raise RefusedAtIngest(f"{path} is missing or not a file")
     return path.read_bytes()

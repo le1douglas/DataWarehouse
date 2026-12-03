@@ -5,7 +5,7 @@ import io
 
 import pandas as pd
 
-from utils.ingestion.refused import Refused
+from utils.ingestion.refused_at_ingest import RefusedAtIngest
 
 # how pandas reads every file
 # - utf-8-sig: a BOM at the start is stripped
@@ -32,5 +32,5 @@ def parse(content: bytes) -> tuple[list[str], list[tuple[str, ...]]]:
             **_DIALECT,
         )
     except (UnicodeDecodeError, pd.errors.ParserError, pd.errors.EmptyDataError) as error:
-        raise Refused(f"cannot be parsed: {error}") from error
+        raise RefusedAtIngest(f"cannot be parsed: {error}") from error
     return table.iloc[0].tolist(), list(table.iloc[1:].itertuples(index=False, name=None))

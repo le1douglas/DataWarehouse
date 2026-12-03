@@ -2,8 +2,8 @@
 # refused_at_ingest
 # - imported as utils.ingestion.ingest_file: the dags folder is on the python path
 # - any source, any format: the caller hands over the uri, how to fetch the content and how to parse it
-# - a refusal (utils.ingestion.refused) is a file that cannot be a load: fetch or parse refuses it, it was loaded
-#   before, or its header does not match bronze
+# - a refusal (utils.ingestion.refused_at_ingest) is a file that cannot be a load: fetch or parse refuses it, it was
+#   loaded before, or its header does not match bronze
 import hashlib
 from collections.abc import Callable
 
@@ -12,7 +12,7 @@ from psycopg import sql
 
 from utils.control import ctl_loads
 from utils.database import LOAD_METADATA_COLUMNS, connect, read_query
-from utils.ingestion.refused import Refused
+from utils.ingestion.refused_at_ingest import RefusedAtIngest
 
 # the queries, in sql/ next to this file
 _BRONZE_COLUMNS = read_query(__file__, "bronze_columns")
@@ -23,7 +23,7 @@ def _refuse_seen(connection: psycopg.Connection, content_hash: str) -> None:
     # - a failed load is a publish that broke, with a good file: it can be sent again
     if loads := ctl_loads.loads_not_failed(connection, content_hash):
         listed = ", ".join(f"{load_id} ({state})" for load_id, state in loads)
-        raise Refused(f"the same file was loaded before: {listed}")
+        raise RefusedAtIngest(f"the same file was loaded before: {listed}")
 
 
 def _check_header(connection: psycopg.Connection, dataset: str, header: list[str]) -> None:
@@ -38,7 +38,7 @@ def _check_header(connection: psycopg.Connection, dataset: str, header: list[str
     if twice := sorted({name for name in header if header.count(name) > 1}):
         problems.append(f"twice {twice}")
     if problems:
-        raise Refused("the header does not match dw_bronze.brnz_" + dataset + ": " + "; ".join(problems))
+        raise RefusedAtIngest("the header does not match dw_bronze.brnz_" + dataset + ": " + "; ".join(problems))
 
 
 def ingest(
@@ -49,8 +49,8 @@ def ingest(
     parse: Callable[[bytes], tuple[list[str], list[tuple[str, ...]]]],
 ) -> None:
     # uri: where the file is, written to ctl_loads, even when fetch finds nothing there
-    # fetch: the file's content, or Refused (a bad path). called here, so its refusal is recorded too
-    # parse: the content as its header and its rows, every value text, or Refused (cannot be parsed)
+    # fetch: the file's content, or RefusedAtIngest (a bad path). called here, so its refusal is recorded too
+    # parse: the content as its header and its rows, every value text, or RefusedAtIngest (cannot be parsed)
     content_hash = None
 
     # a refusal is recorded in its own transaction, then fails the task
@@ -64,11 +64,11 @@ def ingest(
             _refuse_seen(connection, content_hash)
             header, rows = parse(content)
             _check_header(connection, dataset, header)
-        except Refused as refusal:
+        except RefusedAtIngest as refusal:
             connection.rollback()
             ctl_loads.insert_load(connection, load_id, dataset, "refused_at_ingest", uri, content_hash, str(refusal))
             connection.commit()
-            raise Refused(f"{dataset}: {uri} refused: {refusal}") from refusal
+            raise RefusedAtIngest(f"{dataset}: {uri} refused: {refusal}") from refusal
 
         # landed and the rows in one transaction: either both are there or neither
         # - copy names the columns in the header's order. row_id takes its default
