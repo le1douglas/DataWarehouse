@@ -192,6 +192,8 @@ generate_drain_ml_per_plant as (
 
 
 -- ratio between a single plant drip_ml and a single plant drain_ml
+-- - numeric(12, 3): any two integer ml fit, up to 2^31 / 3 / 1, 9 digits. was numeric(5, 3), which a typo overflowed
+-- TODO staging refuses implausible ml, then back to numeric(5, 3) (docs/REMINDERS.md)
 generate_drain_percentage as (
     select
         pivot_readings.room,
@@ -201,7 +203,7 @@ generate_drain_percentage as (
             generate_drain_ml_per_plant.{{ horizontal }}_drain_ml_per_plant::numeric
             / nullif(pivot_readings.{{ horizontal }}_drip_ml, 0),
             3
-        )::numeric(5, 3)
+        )::numeric(12, 3)
         as {{ horizontal }}_drain_percentage{{ "," if not loop.last }}
     {% endfor %}
     from pivot_readings

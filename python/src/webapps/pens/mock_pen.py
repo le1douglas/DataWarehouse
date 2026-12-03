@@ -4,7 +4,7 @@ dialog).
 What the page reads of a OnePen, and nothing of Bluetooth:
 - connected from the start, so the connect dialog stays closed
 - Disconnect and Connect only turn connected off and on
-- every second while connected, a live value of each metric, random but plausible
+- every SEND_INTERVAL while connected, a live value of each metric, random but plausible
 """
 
 import random
@@ -21,6 +21,8 @@ STORAGE_KEY = "mock_pen"
 NAME = "MOCK"
 # every metric, the range its random values are drawn from, and the digits they keep
 LIVE_RANGES = {"ph": (5.5, 6.5, 2), "ec": (1.5, 3.0, 2), "temperature": (18.0, 24.0, 1)}
+# seconds between two sends of the live values
+SEND_INTERVAL = 0.2
 
 
 def is_mock_pen_on() -> bool:
@@ -44,7 +46,7 @@ class MockPen(Pen):
         self.connected = True
         self.connecting = False
         self.name = NAME
-        ui.timer(1.0, self._send_live_values)
+        ui.timer(SEND_INTERVAL, self._send_live_values)
 
     def attach_connect(self, button: ui.button) -> None:
         button.on_click(lambda: setattr(self, "connected", True))

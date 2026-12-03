@@ -94,7 +94,7 @@ models:
         data_type: integer
         description: left_drain_ml / 3, rounded to whole ml.
       - name: left_drain_percentage
-        data_type: numeric(5,3)
+        data_type: numeric(12,3)
         description: >-
           The drain per plant as a percentage of the drip, as a fraction (0.174 is 17.4 %), rounded to 0.1 %. Null when
           the drip is missing or 0.
@@ -148,7 +148,7 @@ models:
         data_type: integer
         description: right_drain_ml / 3, rounded to whole ml.
       - name: right_drain_percentage
-        data_type: numeric(5,3)
+        data_type: numeric(12,3)
         description: >-
           The drain per plant as a percentage of the drip, as a fraction (0.174 is 17.4 %), rounded to 0.1 %. Null when
           the drip is missing or 0.

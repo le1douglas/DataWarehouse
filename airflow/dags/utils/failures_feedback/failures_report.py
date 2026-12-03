@@ -48,6 +48,8 @@ class FailuresReport(TypedDict):
     dataset: str
     state: str
     state_description: str | None
+    # when the state was written to ctl_loads, iso 8601 with its offset: text, as json has no time type
+    recorded_at: str
     failures_load: list[LoadFailure]
     failures_rows: list[RecordFailures]
 
@@ -112,6 +114,7 @@ def make_report(load_id: str) -> FailuresReport:
         dataset=load["dataset"],
         state=load["state"],
         state_description=load["state_description"],
+        recorded_at=load["recorded_at"].isoformat(),
         failures_load=[_make_load_failure(failure) for failure in load_failures],
         failures_rows=_group_by_record(row_failures, lineage),
     )

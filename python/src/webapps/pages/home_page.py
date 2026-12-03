@@ -2,19 +2,19 @@
 
 from nicegui import ui
 
-from webapps.settings import WALKS
+from webapps.settings import VERSION, WALKS
 from webapps.ui.settings_dialog import SettingsDialog
 from webapps.ui.status_bar import StatusBar
 
 
 @ui.page("/")
-def draw_home_page(exported: str | None = None) -> None:
-    """Which walk: a button for each, to its page. The gear of the status bar opens the settings. exported: the
-    file a walk's review has just exported, said in a toast."""
-    if exported:
-        ui.notify(f"File exported: {exported}", type="positive")
+def draw_home_page() -> None:
+    """Which walk: a button for each, to its page. The status bar: the version at its left, its gear opens the
+    settings."""
     settings_dialog = SettingsDialog()
     status_bar = StatusBar()
+    with status_bar.left:
+        ui.label(VERSION).classes("text-sm text-gray-500")
     with status_bar.center:
         ui.label("Which walk?").classes("text-xl font-bold")
     with status_bar.right:

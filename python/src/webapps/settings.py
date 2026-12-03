@@ -40,6 +40,8 @@ WALKS = {
 }
 # read here, not from the container's clock, which falls back to UTC silently: an empty or unknown TZ stops the app
 TIMEZONE = ZoneInfo(os.environ["TZ"])
+# the version the home page shows: RELEASE in the env file, the git tag in prod, dev in dev
+VERSION = os.environ["RELEASE"]
 
 
 def get_work_in_progress_csv_path(walk: str) -> Path:
@@ -51,9 +53,13 @@ def get_work_in_progress_csv_path(walk: str) -> Path:
     return Path(os.environ["WORK_IN_PROGRESS_MOUNT"]) / "webapps" / f"journal_entries_{walk}.csv"
 
 
+# the user files (USER_FILES_DIR in the env file), at the same path as in airflow: a load's file_path is relative to it
+USER_FILES_MOUNT = Path(os.environ["USER_FILES_MOUNT"])
 # the folder the review page exports the csv of a walk to, <yyyy-mm-dd>-<walk>.csv: the app's subfolder of the user
-# files (USER_FILES_DIR in the env file), which the loads read. made when missing
-EXPORT_DIR = Path(os.environ["USER_FILES_MOUNT"]) / "webapps" / "journal_entries"
+# files, which the loads read. made when missing
+EXPORT_DIR = USER_FILES_MOUNT / "webapps" / "journal_entries"
 # temporary: the folder the same export writes the walk to in the old journal entries format (to_old_journal_entries.py)
 # - next to EXPORT_DIR, in the same user files (USER_FILES_DIR in the env file): dev and prod each have their own
-OLD_EXPORT_DIR = Path(os.environ["USER_FILES_MOUNT"]) / "webapps" / "old_journal_entries"
+OLD_EXPORT_DIR = USER_FILES_MOUNT / "webapps" / "old_journal_entries"
+# Airflow's REST API, which the review page starts a load through (warehouse/load_dataset.py)
+AIRFLOW_API_URL = os.environ["AIRFLOW_API_URL"]
