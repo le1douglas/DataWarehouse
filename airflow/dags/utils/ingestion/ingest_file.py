@@ -11,9 +11,11 @@ import psycopg
 from psycopg import sql
 
 from utils.control import ctl_loads
-from utils.database.connection import connect
-from utils.database.constants import LOAD_METADATA_COLUMNS
+from utils.database import LOAD_METADATA_COLUMNS, connect, read_query
 from utils.ingestion.refused import Refused
+
+# the queries, in sql/ next to this file
+_BRONZE_COLUMNS = read_query(__file__, "bronze_columns")
 
 
 def _refuse_seen(connection: psycopg.Connection, content_hash: str) -> None:
@@ -26,13 +28,8 @@ def _refuse_seen(connection: psycopg.Connection, content_hash: str) -> None:
 
 def _check_header(connection: psycopg.Connection, dataset: str, header: list[str]) -> None:
     # the header holds bronze's columns, each once, in any order, without the load metadata columns
-    bronze = {
-        name
-        for (name,) in connection.execute(
-            "select column_name from information_schema.columns where table_schema = 'dw_bronze' and table_name = %s",
-            (f"brnz_{dataset}",),
-        )
-    } - set(LOAD_METADATA_COLUMNS)
+    columns = connection.execute(_BRONZE_COLUMNS, {"table_name": f"brnz_{dataset}"}).fetchall()
+    bronze = {name for (name,) in columns} - set(LOAD_METADATA_COLUMNS)
     problems = []
     if missing := sorted(bronze - set(header)):
         problems.append(f"missing {missing}")

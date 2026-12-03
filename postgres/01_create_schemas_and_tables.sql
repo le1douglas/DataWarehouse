@@ -20,7 +20,7 @@ END $$;
 CREATE SCHEMA IF NOT EXISTS dw_bronze;
 
 -- the load metadata columns (docs/GLOSSARY.md): every bronze table inherits them, the source never sends them
--- - the same list as LOAD_METADATA_COLUMNS (airflow/dags/utils/database/constants.py) and the load_metadata_columns var
+-- - the same list as LOAD_METADATA_COLUMNS (airflow/dags/utils/database.py) and the load_metadata_columns var
 --   (data_build_tool/dbt_project.yml)
 -- - row_id is set here, since the file does not send it
 -- - load_id and load_record_number have no default: ingest writes the load dag's load_id and each row's place in

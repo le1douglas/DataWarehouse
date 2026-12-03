@@ -10,37 +10,23 @@ dbt_invocations as (select * from {{ ref("elementary", "dbt_invocations") }}),
 
 dbt_tests as (select * from {{ ref("elementary", "dbt_tests") }}),
 
-loads as (select * from {{ source("dw_control", "ctl_loads") }}),
-
--- each load's latest row, its current state: ctl_loads is append only, one row per state
-pick_current_state as (
-    select distinct on (loads.load_id)
-        loads.load_id,
-        loads.dataset,
-        loads.state,
-        loads.uri,
-        loads.recorded_at,
-        loads.state_description
-    from loads
-    -- 1 is load_id, 5 is recorded_at
-    order by 1 asc, 5 desc
-),
+current_loads as (select * from {{ ref("ctl_loads__current") }}),
 
 -- the load of the run. compared as text: a load_id var that is not a uuid matches nothing instead of failing the view
 assign_load as (
     select
         elementary_test_results.id,
-        pick_current_state.load_id,
-        pick_current_state.dataset,
-        pick_current_state.state,
-        pick_current_state.uri,
-        pick_current_state.recorded_at,
-        pick_current_state.state_description
+        current_loads.load_id,
+        current_loads.dataset,
+        current_loads.state,
+        current_loads.uri,
+        current_loads.recorded_at,
+        current_loads.state_description
     from elementary_test_results
     inner join dbt_invocations using (invocation_id)
     inner join
-        pick_current_state
-        on pick_current_state.load_id::text = dbt_invocations.invocation_vars::jsonb ->> 'load_id'
+        current_loads
+        on current_loads.load_id::text = dbt_invocations.invocation_vars::jsonb ->> 'load_id'
 ),
 
 -- the message the user sees: the test's meta.description, as the project has it now

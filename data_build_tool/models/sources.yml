@@ -16,9 +16,9 @@ sources:
   - name: dw_control
     description: The state of the pipeline, written only by Airflow (airflow/dags/utils/control/ctl_loads.py).
     tables:
-      # read only by the ctl_failures views: nothing in a load's build reads it
+      # read only by ctl_loads__current and ctl_failures__ingest: nothing in a load's build reads it
       - name: ctl_loads
         description: one row per state a load reaches (landed, accepted, refused, published, failed), append only,
                      with its dataset and file. Each row has the state in words, state_description. A file
                      ingest refused has one row, refused_at_ingest, with the reason. A load's current state is
-                     its latest row (recorded_at).
+                     its latest row (recorded_at), in ctl_loads__current.
