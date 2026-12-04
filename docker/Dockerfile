@@ -14,7 +14,9 @@
 # - dev: every venv, the dbt packages, the dev tools, git and psql. the dev container only
 
 # one base for every image. its env is the pipeline's, which the web apps ignore
-FROM python:3.14-slim AS base
+# - by digest, the multi-platform index: every build gets the same base until the digest is changed here.
+#   dependabot proposes each new one (.github/dependabot.yml)
+FROM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170 AS base
 
 # airflow and dbt from any folder, each with the python of its own venv
 ENV PATH=/opt/venvs/airflow/bin:/opt/venvs/dbt/bin:$PATH \
