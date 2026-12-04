@@ -17,11 +17,6 @@ from utils.dbt_task import DBT_STATE_FOLDER_LOAD
 _COMPILED_STAGING = "target/compiled/data_build_tool/models/staging"
 
 
-def _quote(name: str) -> str:
-    # a name as sqlglot's schema must have it: quoted keeps its case, such as DataWarehouse
-    return exp.to_identifier(name, quoted=True).sql(dialect="postgres")
-
-
 def get_staging_lineage(staging_sql: str, file_columns: list[str]) -> dict[str, tuple[str, ...]]:
     # staging_sql: stg_<dataset> compiled, selecting from its one bronze table
     # file_columns: the bronze table's columns a file sends (utils.database.get_bronze_column_names)
@@ -31,7 +26,7 @@ def get_staging_lineage(staging_sql: str, file_columns: list[str]) -> dict[str, 
     query = parse_one(staging_sql, dialect="postgres")
     (bronze,) = [table for table in query.find_all(exp.Table) if table.db == "dw_bronze"]
     table_columns = {column: "text" for column in (*LOAD_METADATA_COLUMNS, *file_columns)}
-    schema = {_quote(bronze.catalog): {_quote(bronze.db): {_quote(bronze.name): table_columns}}}
+    schema = {bronze.catalog: {bronze.db: {bronze.name: table_columns}}}
     result = {}
     for select in query.selects:
         column = select.alias_or_name

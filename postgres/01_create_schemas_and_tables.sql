@@ -12,8 +12,8 @@ BEGIN;
 -- run by hand, it would otherwise create the schemas in whatever database it is connected to
 DO $$
 BEGIN
-    IF current_database() <> 'DataWarehouse' THEN
-        RAISE EXCEPTION 'Wrong database: connected to %, expected DataWarehouse', current_database();
+    IF current_database() <> 'data_warehouse' THEN
+        RAISE EXCEPTION 'Wrong database: connected to %, expected data_warehouse', current_database();
     END IF;
 END $$;
 

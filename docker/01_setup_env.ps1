@@ -58,7 +58,7 @@ if (Confirm-Write '.env') {
     $devPassword = Read-Password 'dev'
     Save-EnvFile '.env' @"
 # dev's env file, not in git. compose finds it next to compose.yaml, with no --env-file
-POSTGRES_DB=DataWarehouse
+POSTGRES_DB=data_warehouse
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=$devPassword
 POSTGRES_PORT=5432
@@ -81,7 +81,7 @@ if (Confirm-Write '.env.prod') {
     $release = Get-LatestRelease
     Save-EnvFile '.env.prod' @"
 # prod's env file, not in git. pass it explicitly: --env-file docker/.env.prod
-POSTGRES_DB=DataWarehouse
+POSTGRES_DB=data_warehouse
 POSTGRES_USER=postgres
 # applied only when the pgdata volume is created: changing it later also needs ALTER USER
 POSTGRES_PASSWORD=$prodPassword

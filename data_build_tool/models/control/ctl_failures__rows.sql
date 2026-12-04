@@ -3,20 +3,15 @@
 -- - only the runs whose stored rows carry a row_id (is_single_row): ctl_failures__load has the others
 -- - failing_value and source_value are null when field names more than one column, or none
 {#
-    the bronze tables: every table that inherits the load metadata columns, read when the model is compiled
+    the bronze tables: every brnz_ relation of dw_bronze but their parent, read when the model is compiled
     - a new dataset is in at the next build, nothing to add here
     - not source(): dbt reads a model's sources when it parses, before any query, so the bronze tables are not in
       this model's lineage (dbt docs, OpenMetadata)
     - empty while dbt parses
-    TODO dbt_utils.get_relations_by_pattern once the database name is lowercase (docs/REMINDERS.md)
 #}
-{%- set bronze_tables = [] %}
-{%- if execute %}
-    {%- set bronze_tables = run_query(
-        "select inhrelid::regclass::text from pg_inherits"
-        ~ " where inhparent = 'dw_bronze.brnz_load_metadata_columns'::regclass order by 1"
-    ).columns[0].values() %}
-{%- endif %}
+{%- set bronze_tables = dbt_utils.get_relations_by_pattern(
+    "dw_bronze", "brnz_%", exclude="brnz_load_metadata_columns"
+) %}
 
 with
 failures as (select * from {{ ref("ctl_failures") }}),

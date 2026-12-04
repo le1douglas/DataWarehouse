@@ -17,7 +17,9 @@ function Assert-Ok([string]$step) {
     if ($LASTEXITCODE -ne 0) { throw "$step failed (exit code $LASTEXITCODE). dev was left as it is, unless the step was the restore" }
 }
 
-$database = "DataWarehouse"
+# prod's keeps its capitals until the next release rebuilds it (docs/REMINDERS.md)
+$prodDatabase = "DataWarehouse"
+$devDatabase = "data_warehouse"
 $prod = @("compose", "-f", "docker/compose.yaml", "-f", "docker/compose.prod.yaml", "--env-file", "docker/.env.prod")
 $dev = @("compose", "-f", "docker/compose.yaml", "-f", "docker/compose.dev.yaml")
 
@@ -28,7 +30,7 @@ try {
         # named with windows' local time
         $DumpFile = "DataWarehouse_prod_$(Get-Date -Format yyyy-MM-dd_HHmmss).dump"
         Write-Host "writing the prod dump $DumpFile"
-        & docker @prod exec -T postgres pg_dump -U postgres -d $database -Fc -f "/dumps/$DumpFile"
+        & docker @prod exec -T postgres pg_dump -U postgres -d $prodDatabase -Fc -f "/dumps/$DumpFile"
         Assert-Ok "the prod dump"
     }
     elseif (-not (Test-Path "postgres\dumps\$DumpFile")) {
@@ -36,18 +38,18 @@ try {
     }
 
     # - WITH (FORCE) disconnects every session in the same statement as the drop, so none can come back in between
-    # - through stdin: psql -c from powershell loses the double quotes around "DataWarehouse"
-    Write-Host "dropping dev's database $database, disconnecting everyone on it"
-    "DROP DATABASE IF EXISTS `"$database`" WITH (FORCE);" | & docker @dev exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
-    Assert-Ok "the drop of dev's database"
+    # - through stdin, one statement at a time: psql -c would run both in one transaction, which they refuse
+    # - created empty from template0, not by pg_restore --create, which would name it as prod's
+    Write-Host "dropping dev's database $devDatabase, disconnecting everyone on it"
+    "DROP DATABASE IF EXISTS $devDatabase WITH (FORCE); CREATE DATABASE $devDatabase TEMPLATE template0;" | & docker @dev exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
+    Assert-Ok "the drop and create of dev's database"
 
-    # --create recreates the database, so pg_restore connects to the maintenance database meanwhile
     Write-Host "restoring $DumpFile into dev"
-    & docker @dev exec -T postgres pg_restore -U postgres -d postgres --create --exit-on-error "/dumps/$DumpFile"
+    & docker @dev exec -T postgres pg_restore -U postgres -d $devDatabase --exit-on-error "/dumps/$DumpFile"
     Assert-Ok "the restore into dev (dev's database may be missing or incomplete: run the script again)"
 
     Write-Host "rows in dev's dw_bronze.brnz_journal_entries:"
-    "SELECT count(*) FROM dw_bronze.brnz_journal_entries;" | & docker @dev exec -T postgres psql -U postgres -d $database -tA
+    "SELECT count(*) FROM dw_bronze.brnz_journal_entries;" | & docker @dev exec -T postgres psql -U postgres -d $devDatabase -tA
     Assert-Ok "the check of dev"
     Write-Host "dev refresh done. dev now holds prod's data as of $DumpFile"
 }
