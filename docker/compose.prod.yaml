@@ -2,3 +2,12 @@
 
 # so prod has its own containers, network and volumes, apart from dw-dev
 name: dw-prod
+
+# the images are built only by 03_setup_prod.ps1, from the tag (git archive): an up neither builds nor pulls them
+services:
+  airflow-init:
+    build: !reset null
+    pull_policy: never
+  webapps:
+    build: !reset null
+    pull_policy: never

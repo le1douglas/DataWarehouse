@@ -1,5 +1,5 @@
-# the steps the dev and prod setups share. not run by itself: each setup loads it, then calls these functions with
-# its own compose arguments, from the repo root
+# the steps of the dev and prod setups, most of them shared. not run by itself: each setup loads it, then calls these
+# functions with its own compose arguments, from the repo root
 
 # powershell 5.1 does not stop on a failed native command, so every docker and git call is checked
 function Assert-Ok([string]$step) {
@@ -20,6 +20,20 @@ function Assert-Ready([string]$envFile) {
     }
     if (-not (Test-Docker version --format '{{.Server.Version}}')) {
         throw 'docker does not answer: open Docker Desktop and wait until the engine runs'
+    }
+}
+
+# prod's images of a git tag, from the tag's files: the repo is not switched, its working copy never built
+# - git archive sends the tag's tracked files as a tar, the build context
+# - a piped tar skips Dockerfile.dockerignore. the images get the same files: the stages copy only the folders it
+#   keeps, and what it drops in them (__pycache__, .user.yml) is gitignored, so never in the tar
+# - through cmd's pipe: powershell 5.1 would pass the tar on as text and break it
+# - the targets prod runs: runtime for the airflow services, webapps for the web apps. compose.prod.yaml builds none
+function Build-Release([string]$release) {
+    foreach ($image in @(@{ name = 'pipeline'; target = 'runtime' }, @{ name = 'webapps'; target = 'webapps' })) {
+        Write-Host "building $($image.name):$release from the tag"
+        cmd /c "git archive --format=tar $release | docker build -f docker/Dockerfile --target $($image.target) -t $($image.name):$release -"
+        Assert-Ok "the build of $($image.name):$release"
     }
 }
 
