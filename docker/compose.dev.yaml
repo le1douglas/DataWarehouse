@@ -3,7 +3,7 @@
 # so "docker compose run" and the dev container share the same postgres container and volumes
 name: dw-dev
 
-# dev's airflow image: the stage without the code (docker/pipeline/Dockerfile), the repo is mounted instead
+# dev's airflow image: the stage without the code (docker/Dockerfile), the repo is mounted instead
 # - an edit to a model or a dag changes no image, so a build recreates no container
 # - a change to packages.yml needs a build: the dbt packages are in the image
 # - no provenance attestation: it differs on every build, so an unchanged build would get a new image id and up would
@@ -32,8 +32,9 @@ services:
       - ..:/usr/app
 
   webapps:
-    # no provenance attestation, as x-airflow-dev-build
+    # the stage without the code, the repo is mounted instead. no provenance attestation, as x-airflow-dev-build
     build:
+      target: webapps-deps
       provenance: false
     # a save on windows sends no change event into the container, so the reload polls the files
     environment:

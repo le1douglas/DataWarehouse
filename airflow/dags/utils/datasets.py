@@ -6,7 +6,7 @@
 import os
 from pathlib import Path
 
-# the dbt project the dbt tasks run in (DBT_PROJECT_DIR: docker/pipeline/Dockerfile)
+# the dbt project the dbt tasks run in (DBT_PROJECT_DIR: docker/Dockerfile)
 _STAGING_FOLDER = Path(os.environ["DBT_PROJECT_DIR"]) / "models" / "staging"
 
 

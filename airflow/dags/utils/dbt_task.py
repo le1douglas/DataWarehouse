@@ -39,7 +39,7 @@ def make_dbt_task(
     # - every dbt task of a dag passes the same, so they share one parse in the dag's folder
     # kwargs: any other BashOperator argument, such as trigger_rule
     # - in the publish pool (_PUBLISH_POOL), as every dbt task
-    # - dbt reads the project from the folder it runs in (DBT_PROJECT_DIR: docker/pipeline/Dockerfile), so a new or
+    # - dbt reads the project from the folder it runs in (DBT_PROJECT_DIR: docker/Dockerfile), so a new or
     #   changed model or test reaches the next run at once
     folders = f"--target-path {dbt_state_output_folder}/target --log-path {dbt_state_output_folder}/logs"
     return BashOperator(

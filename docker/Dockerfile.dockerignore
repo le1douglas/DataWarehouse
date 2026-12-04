@@ -2,8 +2,10 @@
 *
 !airflow
 !data_build_tool
+!python/src/webapps
 !docker/pipeline/requirements*.txt
-# for the dev stage's venvs only
 !docker/webapps/requirements-webapps.txt
 
 **/__pycache__
+# dbt's per-user id file, ignored by git
+data_build_tool/.user.yml

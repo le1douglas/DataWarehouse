@@ -1,5 +1,5 @@
-# the pipeline: airflow and dbt. paths are relative to the repo root, the build context
-# the stages:
+# every image of the repo: the pipeline (airflow and dbt), the web apps and the dev container. paths are relative to
+# the repo root, the build context. the stages:
 # - base: python and the env every stage shares
 # - venv-<name>: one venv each, from its own requirements file only, so a change to one rebuilds only its stage
 #   - pip's cache is a cache mount: kept by the builder between builds, never in the image
@@ -9,9 +9,11 @@
 # - dbt-packages: the dbt packages, from packages.yml and package-lock.yml only
 # - pipeline-deps: the airflow and dbt venvs and the dbt packages, no code. dev's airflow services, with the repo mounted
 # - runtime: pipeline-deps plus the projects. prod's
+# - webapps-deps: the webapps venv, no code. dev's web apps, with the repo mounted
+# - webapps: webapps-deps plus the web apps' code. prod's
 # - dev: every venv, the dbt packages, the dev tools, git and psql. the dev container only
 
-# the same base as the other images
+# one base for every image. its env is the pipeline's, which the web apps ignore
 FROM python:3.14-slim AS base
 
 # airflow and dbt from any folder, each with the python of its own venv
@@ -35,11 +37,13 @@ RUN --mount=type=bind,source=docker/pipeline/requirements-dbt.txt,target=/tmp/re
     python -m venv /opt/venvs/dbt \
     && /opt/venvs/dbt/bin/pip install -r /tmp/requirements.txt
 
+# without a pip of its own: the base image's installs into it (--python), so the web apps' image is no bigger than a
+# plain install. pytest goes in the same way
 FROM base AS venv-webapps
 RUN --mount=type=bind,source=docker/webapps/requirements-webapps.txt,target=/tmp/requirements.txt \
     --mount=type=cache,target=/root/.cache/pip \
-    python -m venv /opt/venvs/webapps \
-    && /opt/venvs/webapps/bin/pip install -r /tmp/requirements.txt
+    python -m venv --without-pip /opt/venvs/webapps \
+    && pip --python /opt/venvs/webapps/bin/python install -r /tmp/requirements.txt
 
 FROM base AS venv-tools
 RUN --mount=type=bind,source=docker/pipeline/requirements-tools.txt,target=/tmp/requirements.txt \
@@ -57,7 +61,7 @@ RUN --mount=type=bind,source=docker/pipeline/requirements-pytest.txt,target=/tmp
 FROM venv-webapps AS venv-webapps-pytest
 RUN --mount=type=bind,source=docker/pipeline/requirements-pytest.txt,target=/tmp/requirements.txt \
     --mount=type=cache,target=/root/.cache/pip \
-    /opt/venvs/webapps/bin/pip install -r /tmp/requirements.txt
+    pip --python /opt/venvs/webapps/bin/python install -r /tmp/requirements.txt
 
 # sqlfluff in the dbt venv: its dbt templater imports dbt, so it uses this one instead of a second copy
 # - dbt's requirements as constraints: sqlfluff never moves dbt's versions
@@ -103,6 +107,28 @@ COPY airflow/ /usr/app/airflow/
 #   but the profile needs every env var: placeholders, for this command only
 RUN DBT_HOST=build DBT_PORT=0 DBT_DBNAME=build DBT_USER=build DBT_ENV_SECRET_PASSWORD=build TZ=Europe/Amsterdam \
         dbt parse
+
+# the web apps: the NiceGUI pages of the warehouse, without the code. dev's, with the repo mounted
+FROM base AS webapps-deps
+
+COPY --from=venv-webapps /opt/venvs/webapps /opt/venvs/webapps
+
+# - PATH: python is the venv's
+# - PYTHONPATH: the package in python/src runs without being installed, so in dev the mounted code runs
+# - no __pycache__ in the mounted repo
+ENV PATH=/opt/venvs/webapps/bin:$PATH \
+    PYTHONPATH=/usr/app/python/src \
+    PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /usr/app
+
+# serves on 0.0.0.0:8080, ui.run's defaults
+ENTRYPOINT ["python", "python/src/webapps/main.py"]
+
+# prod's: webapps-deps plus the code
+FROM webapps-deps AS webapps
+
+COPY python/src/webapps/ ./python/src/webapps/
 
 # dev: the dev container, from the same venv stages as runtime, so airflow and dbt are runtime's build, plus pytest
 # - not from runtime: the repo mount hides its projects, and a change to a model would rebuild this stage

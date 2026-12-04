@@ -33,7 +33,7 @@ test-paths: ["tests"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
 
-# every image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/pipeline/Dockerfile), dev's too: a change to
+# every image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/Dockerfile), dev's too: a change to
 # packages.yml needs an image build
 packages-install-path: "{{ env_var('DBT_PACKAGES_INSTALL_PATH', 'dbt_packages') }}"
 

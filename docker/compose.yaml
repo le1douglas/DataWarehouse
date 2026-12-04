@@ -81,7 +81,7 @@ x-airflow: &airflow
 
 services:
   postgres:
-    # change together with postgresql-client-<major> in docker/pipeline/Dockerfile
+    # change together with postgresql-client-<major> in docker/Dockerfile
     image: postgres:18
     # - the server's time zone from TZ, so the zone stays written once. $$ leaves $TZ to sh, not compose
     # - datestyle YMD: the default MDY reads 03/11/2026 as 11 March. YMD refuses it instead of guessing
@@ -136,8 +136,8 @@ services:
     <<: *airflow
     # the one service that builds the airflow image
     build:
-      context: .. # the repo root. Dockerfile.dockerignore keeps only what the image needs
-      dockerfile: docker/pipeline/Dockerfile
+      context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
+      dockerfile: docker/Dockerfile
       target: runtime # prod's. dev builds the stage without the code and mounts the repo (compose.dev.yaml)
     pull_policy: missing
     # - the publish pool, one slot (_PUBLISH_POOL in airflow/dags/utils/dbt_task.py). pools set creates or updates it
@@ -213,9 +213,9 @@ services:
   # the NiceGUI pages of the warehouse
   webapps:
     build:
-      context: .. # the repo root. Dockerfile.dockerignore keeps only python/src/webapps
-      dockerfile: docker/webapps/Dockerfile
-      target: runtime # the only stage: dev builds it too, its tools are in the dev container
+      context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
+      dockerfile: docker/Dockerfile
+      target: webapps # prod's. dev builds the stage without the code and mounts the repo (compose.dev.yaml)
     image: webapps:${RELEASE}
     environment:
       TZ: *timezone
@@ -252,8 +252,8 @@ services:
   # - dev only: started by .devcontainer/dev under the dev profile, never by up. in this file so it shares the anchors
   dev:
     build:
-      context: .. # the repo root. Dockerfile.dockerignore keeps only what the stages need
-      dockerfile: docker/pipeline/Dockerfile
+      context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
+      dockerfile: docker/Dockerfile
       target: dev
     image: dev:dev
     # the services' mounts, so a load, a build or a reading behaves the same here
