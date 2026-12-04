@@ -5,6 +5,7 @@
 #   - pip's cache is a cache mount: kept by the builder between builds, never in the image
 #   - the requirements file is a bind mount: read by the install, never in a layer
 # - venv-<name>-pytest: pytest on top of a venv whose code it tests. dev only
+# - venv-dbt-sqlfluff: sqlfluff on top of the dbt venv. dev only
 # - runtime: the airflow and dbt venvs plus the projects and the dbt packages. prod runs it, dev mounts the repo on top
 # - dev: every venv, the dev tools, git and psql. the dev container only
 
@@ -55,6 +56,14 @@ RUN --mount=type=bind,source=docker/pipeline/requirements-pytest.txt,target=/tmp
     --mount=type=cache,target=/root/.cache/pip \
     /opt/venvs/webapps/bin/pip install -r /tmp/requirements.txt
 
+# sqlfluff in the dbt venv: its dbt templater imports dbt, so it uses this one instead of a second copy
+# - dbt's requirements as constraints: sqlfluff never moves dbt's versions
+FROM venv-dbt AS venv-dbt-sqlfluff
+RUN --mount=type=bind,source=docker/pipeline/requirements-sqlfluff.txt,target=/tmp/requirements.txt \
+    --mount=type=bind,source=docker/pipeline/requirements-dbt.txt,target=/tmp/constraints.txt \
+    --mount=type=cache,target=/root/.cache/pip \
+    /opt/venvs/dbt/bin/pip install -r /tmp/requirements.txt -c /tmp/constraints.txt
+
 FROM base AS runtime
 
 COPY --from=venv-airflow /opt/venvs/airflow /opt/venvs/airflow
@@ -99,7 +108,7 @@ RUN install -d /usr/share/postgresql-common/pgdg \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=venv-airflow-pytest /opt/venvs/airflow /opt/venvs/airflow
-COPY --from=venv-dbt /opt/venvs/dbt /opt/venvs/dbt
+COPY --from=venv-dbt-sqlfluff /opt/venvs/dbt /opt/venvs/dbt
 COPY --from=venv-webapps-pytest /opt/venvs/webapps /opt/venvs/webapps
 COPY --from=venv-tools /opt/venvs/tools /opt/venvs/tools
 

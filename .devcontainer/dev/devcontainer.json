@@ -69,10 +69,11 @@
         "[python]": {
           "editor.defaultFormatter": "charliermarsh.ruff"
         },
-        // the sqlfluff of docker/pipeline/requirements-tools.txt, the formatter of the dbt sql instead of dbt Power User
+        // the sqlfluff of docker/pipeline/requirements-sqlfluff.txt, in the dbt venv: the formatter of the dbt sql instead of
+        // dbt Power User
         // - executeInTerminal: the extension formats with the dbt templater only this way (experimental)
         // - lint on save, not on type: the dbt templater compiles the model against the database on every run
-        "sqlfluff.executablePath": "/opt/venvs/tools/bin/sqlfluff",
+        "sqlfluff.executablePath": "/opt/venvs/dbt/bin/sqlfluff",
         "sqlfluff.experimental.format.executeInTerminal": true,
         "sqlfluff.linter.run": "onSave",
         "sqlfluff.linter.diagnosticSeverity": "hint",
