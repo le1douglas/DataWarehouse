@@ -96,8 +96,6 @@ services:
       - pgdata:/var/lib/postgresql
       - ../postgres/00_create_airflow_database.sql:/docker-entrypoint-initdb.d/00_create_airflow_database.sql:ro
       - ../postgres/01_create_schemas_and_tables.sql:/docker-entrypoint-initdb.d/01_create_schemas_and_tables.sql:ro
-      # prod writes a dump here, dev restores it. ignored by git. a convenience for dev, not prod's backups
-      - ../postgres/dumps:/dumps
     # checked over tcp: on the first start the init scripts run on a server that listens only on its socket, so a
     # socket check would pass before the databases exist
     healthcheck:

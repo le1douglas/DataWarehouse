@@ -9,11 +9,6 @@ x-dbt-packages-env: &dbt_packages_env
   DBT_PACKAGES_INSTALL_PATH: /dbt-state/dev/packages
 
 services:
-  postgres:
-    volumes:
-      # replaces compose.yaml's mount: dev only reads prod's dumps
-      - ../postgres/dumps:/dumps:ro
-
   # each service mounts the repo over its runtime image, so an edit applies without a rebuild
   airflow-init:
     volumes:
