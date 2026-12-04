@@ -20,7 +20,7 @@ DBT_STATE_FOLDER_LOAD = "$DBT_STATE_DIR/load"
 # refresh_gold's gold build, read by OpenMetadata and the diagram
 DBT_STATE_FOLDER_METADATA_EXPORT = "$DBT_METADATA_EXPORT_DIR"
 
-# the setup build, run by the setup scripts (docker/setup_common.ps1) until it moves into airflow
+# the setup build, setup_warehouse's
 DBT_STATE_FOLDER_SETUP_BUILD = "$DBT_STATE_DIR/setup-build"
 
 # any dbt command that names no folder, a person's or dbt Power User's: DBT_TARGET_PATH and DBT_LOG_PATH
@@ -48,6 +48,19 @@ def make_dbt_task(
         cwd=os.environ["DBT_PROJECT_DIR"],
         pool=_PUBLISH_POOL,
         **kwargs,
+    )
+
+
+def check_connection(dbt_state_output_folder: str) -> BashOperator:
+    # dbt debug: the profile and the connection, before a build
+    # - --connection: without it debug also wants git, which the image does not have
+    # - its own function: debug takes no --target-path, so make_dbt_task's folders do not fit it. only its logs
+    # - in the publish pool, as every dbt task, though it writes nothing to the database
+    return BashOperator(
+        task_id="check_connection",
+        bash_command=f"dbt debug --connection --log-path {dbt_state_output_folder}/logs",
+        cwd=os.environ["DBT_PROJECT_DIR"],
+        pool=_PUBLISH_POOL,
     )
 
 
