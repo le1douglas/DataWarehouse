@@ -15,14 +15,18 @@ from webapps.ui.status_bar import StatusBar
 @ui.page("/walk/{name}/review")
 def draw_walk_review_page(name: str) -> None:
     """The csv of the walk of the name as a grid, each value edited in place. Back to the walk page, where
-    the pen is connected again, and Export, only once the walk is complete: then the load of the export, its report
-    above the grid. Another name goes back to the home page.
+    the pen is connected again, and Export: then the load of the export, its report above the grid. Another name goes
+    back to the home page, a walk not complete to its page (but with always allow review set, settings dialog).
 
     What an export writes and loads is the Export's (core/walk/export.py): the page asks, waits and shows."""
     if name not in WALKS:
         ui.navigate.to("/")
         return
     journal = JournalEntryCsv(get_work_in_progress_csv_path(name))
+    # reviewed only when exported: a walk not complete goes back to its page, but with always allow review set
+    if not is_export_allowed(name, journal):
+        ui.navigate.to(f"/walk/{name}")
+        return
 
     async def export() -> None:
         """Writes today's export of the walk, then loads it. Asks first when today's export is there: Cancel keeps

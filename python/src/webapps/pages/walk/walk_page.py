@@ -117,9 +117,10 @@ def draw_walk_page(name: str) -> None:
 
     def show_room() -> None:
         """The open room of the walk, which a confirm or skip may have changed: its name and its cards, slid
-        in when it is another room."""
+        in when it is another room. Review, which a confirm, skip or delete may have allowed or not."""
         room_selector.set_room(walk.open_room)
         room_panels.show(walk.get_room_index())
+        review_button.set_enabled(walk.is_review_allowed())
 
     def notify_error(message: str) -> None:
         ui.notify(message, type="negative")
@@ -162,7 +163,10 @@ def draw_walk_page(name: str) -> None:
     with status_bar.center:
         room_selector = RoomSelector(walk.open_room, has_room=walk.has_room, on_move=move_room)
     with status_bar.right:
-        ui.button("Review", icon="table_view", on_click=lambda: ui.navigate.to(f"/walk/{name}/review")).props("flat")
+        review_button = ui.button(
+            "Review", icon="table_view", on_click=lambda: ui.navigate.to(f"/walk/{name}/review")
+        ).props("flat")
+        review_button.set_enabled(walk.is_review_allowed())
 
     # one dialog for the page: a delete
     confirm_dialog = ConfirmDialog()

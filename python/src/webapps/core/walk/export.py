@@ -17,21 +17,20 @@ from webapps.core.journal_entry.to_old_journal_entries import write_old_journal_
 from webapps.core.walk.walk import Walk
 from webapps.core.warehouse import load_dataset
 from webapps.core.warehouse.load_outcome import LoadOutcome, read_load_outcome
-from webapps.settings import EXPORT_DIR, OLD_EXPORT_DIR, TIMEZONE, WALKS
+from webapps.settings import EXPORT_DIR, OLD_EXPORT_DIR, TIMEZONE, WALKS, get_always_allow_review
 
 # the dataset of load_dataset a walk's export is
 DATASET = "journal_entries"
-# temporary, while the load report is tried out: export allowed always, complete walk or not, and after a published
-# load
-EXPORT_ALWAYS = True
 
 
 def is_export_allowed(walk_name: str, journal: JournalEntryCsv) -> bool:
-    """Whether the walk's csv may be exported: only once the walk is complete.
+    """Whether the walk's csv may be exported, and so reviewed: only once the walk is complete, but always with
+    always allow review set.
 
-    - not read with EXPORT_ALWAYS: Walk parses the values, and a test csv holds ones it cannot, such as ml 3.5
+    - not read with always allow review set: Walk parses the values, and a test csv holds ones it cannot, such as
+      ml 3.5
     """
-    return EXPORT_ALWAYS or Walk(WALKS[walk_name], journal).is_complete()
+    return get_always_allow_review() or Walk(WALKS[walk_name], journal).is_complete()
 
 
 class Export:

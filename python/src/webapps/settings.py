@@ -1,5 +1,5 @@
-"""What differs per site and setup, not with the code: changed here, without touching any logic. But the pen, set in
-the settings dialog of the home page (get_pen)."""
+"""What differs per site and setup, not with the code: changed here, without touching any logic. But the pen and
+always allow review, set in the settings dialog of the home page (get_pen, get_always_allow_review)."""
 
 import os
 from dataclasses import dataclass
@@ -87,3 +87,21 @@ def get_pen() -> str:
 
 def set_pen(pen: str) -> None:
     app.storage.general[PEN_STORAGE_KEY] = pen
+
+
+# Review (walk page) and Export (review page) allowed only once every journal entry of the walk is confirmed, until
+# the settings dialog sets otherwise. True: allowed always, complete walk or not
+# - set True to try out the load report on a test csv: the walk cannot parse its values, such as ml 3.5
+DEFAULT_ALWAYS_ALLOW_REVIEW = False
+# the key of always allow review in app.storage.general, as the pen's
+ALWAYS_ALLOW_REVIEW_STORAGE_KEY = "always_allow_review"
+
+
+def get_always_allow_review() -> bool:
+    """Whether a walk not complete may be reviewed and exported, read at each check: DEFAULT_ALWAYS_ALLOW_REVIEW until
+    the settings dialog sets it."""
+    return app.storage.general.get(ALWAYS_ALLOW_REVIEW_STORAGE_KEY, DEFAULT_ALWAYS_ALLOW_REVIEW)
+
+
+def set_always_allow_review(always_allow_review: bool) -> None:
+    app.storage.general[ALWAYS_ALLOW_REVIEW_STORAGE_KEY] = always_allow_review

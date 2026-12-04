@@ -2,7 +2,7 @@
 
 from webapps.core.journal_entry.journal_entry import AbsolutePosition, JournalEntry
 from webapps.core.journal_entry.journal_entry_csv import JournalEntryCsv
-from webapps.settings import WalkSettings
+from webapps.settings import WalkSettings, get_always_allow_review
 
 # the step of each direction through the open room, by the grid of two columns: left and right in walk order, up
 # and down in the same column. one column, on a narrow screen, is not followed: a keyboard means a wide one
@@ -94,6 +94,10 @@ class Walk:
     def is_complete(self) -> bool:
         """Every entry of every room is confirmed."""
         return all(entry.is_confirmed() for entry in self.entries.values())
+
+    def is_review_allowed(self) -> bool:
+        """The walk may be reviewed: once it is complete, but always with always allow review set."""
+        return get_always_allow_review() or self.is_complete()
 
     def get_room_index(self) -> int:
         """The place of the open room in the walk, 0 for the first."""
