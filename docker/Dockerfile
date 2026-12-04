@@ -105,8 +105,10 @@ COPY airflow/ /usr/app/airflow/
 
 # - dbt parse checks the project, so a release that does not parse never becomes an image. it connects to nothing,
 #   but the profile needs every env var: placeholders, for this command only
+# - its target and logs go to a folder removed at once: nothing reads them, each role writes its own (x-dbt-env)
 RUN DBT_HOST=build DBT_PORT=0 DBT_DBNAME=build DBT_USER=build DBT_ENV_SECRET_PASSWORD=build TZ=Europe/Amsterdam \
-        dbt parse
+        dbt parse --target-path /tmp/dbt-parse/target --log-path /tmp/dbt-parse/logs \
+    && rm -rf /tmp/dbt-parse
 
 # the web apps: the NiceGUI pages of the warehouse, without the code. dev's, with the repo mounted
 FROM base AS webapps-deps
@@ -130,27 +132,30 @@ FROM webapps-deps AS webapps
 
 COPY python/src/webapps/ ./python/src/webapps/
 
-# dev: the dev container, from the same venv stages as runtime, so airflow and dbt are runtime's build, plus pytest
-# - not from runtime: the repo mount hides its projects, and a change to a model would rebuild this stage
+# dev: the dev container, from the same venv stages as the other images, plus pytest and sqlfluff
+# - not from pipeline-deps: its venvs come from the stages with the dev tools
 # - node, Claude Code and pwsh come from the features of .devcontainer/dev/devcontainer.json
 FROM base AS dev
 
-# - libatomic1: node needs it, and the slim image lacks it
-# - curl and ca-certificates: to fetch the signing key of postgresql's package source, below
-# - git: the dev container's
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libatomic1 curl ca-certificates git \
-    && rm -rf /var/lib/apt/lists/*
+# the postgres image compose runs, such as postgres:18: x-postgres-image in docker/compose.yaml, the one place its
+# version is written. the client below takes its major version from it
+ARG POSTGRES_IMAGE
 
-# psql, pg_dump and pg_restore at the server's major version, from postgresql's package source: debian has only 17
-# - change together with the postgres image tag in docker/compose.yaml
-RUN install -d /usr/share/postgresql-common/pgdg \
+# the system tools, in one layer:
+# - libatomic1: node needs it, and the slim image lacks it
+# - curl and ca-certificates: to fetch the signing key of postgresql's package source
+# - git: the dev container's
+# - psql, pg_dump and pg_restore at the server's major version, from postgresql's package source: debian has only 17
+RUN test -n "$POSTGRES_IMAGE" || { echo "build arg POSTGRES_IMAGE missing: build through compose"; exit 1; } \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 curl ca-certificates git \
+    && install -d /usr/share/postgresql-common/pgdg \
     && curl --fail -sSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
     && . /etc/os-release \
     && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" \
         > /etc/apt/sources.list.d/pgdg.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client-18 \
+    && apt-get install -y --no-install-recommends "postgresql-client-${POSTGRES_IMAGE#postgres:}" \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=venv-airflow-pytest /opt/venvs/airflow /opt/venvs/airflow

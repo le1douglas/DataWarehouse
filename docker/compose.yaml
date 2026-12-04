@@ -18,6 +18,9 @@ x-postgres-db: &postgres_db ${POSTGRES_DB}
 x-postgres-user: &postgres_user ${POSTGRES_USER}
 x-postgres-password: &postgres_password ${POSTGRES_PASSWORD}
 
+# the postgres image, its version written only here: the dev image installs the client of its major (docker/Dockerfile)
+x-postgres-image: &postgres_image postgres:18
+
 # the config every airflow component shares
 x-airflow-env: &airflow_env
   TZ: *timezone
@@ -81,8 +84,7 @@ x-airflow: &airflow
 
 services:
   postgres:
-    # change together with postgresql-client-<major> in docker/Dockerfile
-    image: postgres:18
+    image: *postgres_image
     # - the server's time zone from TZ, so the zone stays written once. $$ leaves $TZ to sh, not compose
     # - datestyle YMD: the default MDY reads 03/11/2026 as 11 March. YMD refuses it instead of guessing
     command: ["sh", "-c", "exec docker-entrypoint.sh postgres -c timezone=\"$$TZ\" -c log_timezone=\"$$TZ\" -c datestyle=\"ISO, YMD\""]
@@ -111,7 +113,7 @@ services:
   # - the bronze and control ddl, if not exists throughout, so bronze exists before the webapps read its columns
   # - the postgres image's psql: the pipeline image has none
   postgres-init:
-    image: postgres:18
+    image: *postgres_image
     environment:
       PGHOST: *postgres_host
       PGPORT: *postgres_port
@@ -255,6 +257,8 @@ services:
       context: .. # the repo root. Dockerfile.dockerignore keeps only what the images need
       dockerfile: docker/Dockerfile
       target: dev
+      args:
+        POSTGRES_IMAGE: *postgres_image
     image: dev:dev
     # the services' mounts, so a load, a build or a reading behaves the same here
     volumes:
