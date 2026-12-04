@@ -22,6 +22,10 @@ models:
         data_type: date
         description: The day of the journal entry as the source wrote it, in the source's own zone. Not always
                     date_time's day in Europe/Amsterdam.
+      - name: reading_status
+        data_type: text
+        description: measured; unreliable (such as a dry probe, ec, ph and
+                    temperature may be null) or skipped (the room was skipped on purpose)
       - name: device
         data_type: text
         description: The device that took the measurement.
@@ -62,7 +66,3 @@ models:
       - name: remarks
         data_type: text
         description: The user's own comment on this reading, such as no runoff. Usually null.
-      - name: reading_status
-        data_type: text
-        description: measured; unreliable (such as a dry probe, ec, ph and
-                    temperature may be null) or skipped (the room was skipped on purpose)

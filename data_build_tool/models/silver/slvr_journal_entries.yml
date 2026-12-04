@@ -16,6 +16,13 @@ models:
       - name: date_time
         description: When the journal entry was measured, or its room skipped, with the offset and to the
                     microsecond as the csv sends it.
+      - name: local_date
+        description: The day of date_time as the source wrote it, in the source's own zone, such as 2026-12-03 from
+                    2026-12-03T23:30:00-05:00. Not always date_time's day in Europe/Amsterdam.
+      - name: reading_status
+        description: measured; unreliable, the writer's judgment, such as a dry probe below the
+                    unreliable_reading_max_ml var, when ec, ph and temperature may be null; or skipped, when the room
+                    was skipped on purpose and ml, ec, ph and temperature are null. Decided by the web app.
       - name: device
         description: The device that took the measurement.
       - name: absolute_position
@@ -27,10 +34,3 @@ models:
       - name: temperature
       - name: remarks
         description: The user's own comment on this reading, such as no runoff, trimmed. Usually null.
-      - name: reading_status
-        description: measured; unreliable, the writer's judgment, such as a dry probe below the
-                    unreliable_reading_max_ml var, when ec, ph and temperature may be null; or skipped, when the room
-                    was skipped on purpose and ml, ec, ph and temperature are null. Decided by the web app.
-      - name: local_date
-        description: The day of date_time as the source wrote it, in the source's own zone, such as 2026-12-03 from
-                    2026-12-03T23:30:00-05:00. Not always date_time's day in Europe/Amsterdam.

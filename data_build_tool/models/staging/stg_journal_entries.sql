@@ -17,18 +17,18 @@ with
     nullify_empty as (
         select
             row_id,
+            nullif(date_time, '') as date_time,
             -- measured, unreliable or skipped, decided by the web app and taken as sent: it says which nulls the
             -- data tests allow, see stg_journal_entries.yml
             nullif(reading_status, '') as reading_status,
-            nullif(date_time, '') as date_time,
             nullif(device, '') as device,
+            nullif(room, '') as room,
+            nullif(bench, '') as bench,
             nullif(spot, '') as spot,
             nullif(ml, '') as ml,
             nullif(ec, '') as ec,
             nullif(ph, '') as ph,
             nullif(temperature, '') as temperature,
-            nullif(room, '') as room,
-            nullif(bench, '') as bench,
             -- free text: trimmed, null only when blank
             nullif(trim(remarks), '') as remarks
         from select_load
@@ -41,9 +41,11 @@ with
     map_relative_position as (
         select
             row_id,
-            reading_status,
             date_time,
+            reading_status,
             device,
+            room,
+            bench,
             case
                 when spot ~ '^(drip|drain)_(left|right)$'
                 then
@@ -55,8 +57,6 @@ with
             ec,
             ph,
             temperature,
-            room,
-            bench,
             remarks
         from nullify_empty
     ),
@@ -68,8 +68,8 @@ with
     assign_absolute_position as (
         select
             row_id,
-            reading_status,
             date_time,
+            reading_status,
             device,
             room || '_' || bench || '_' || relative_position as absolute_position,
             ml,
@@ -88,16 +88,16 @@ with
     assign_local_date as (
         select
             assign_absolute_position.row_id,
-            assign_absolute_position.reading_status,
             assign_absolute_position.date_time,
+            left(assign_absolute_position.date_time, 10) as local_date,
+            assign_absolute_position.reading_status,
             assign_absolute_position.device,
             assign_absolute_position.absolute_position,
             assign_absolute_position.ml,
             assign_absolute_position.ec,
             assign_absolute_position.ph,
             assign_absolute_position.temperature,
-            assign_absolute_position.remarks,
-            left(assign_absolute_position.date_time, 10) as local_date
+            assign_absolute_position.remarks
         from assign_absolute_position
     )
 

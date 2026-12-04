@@ -15,15 +15,12 @@ from datetime import datetime
 
 import httpx
 
-from webapps.core.journal_entry.journal_entry_csv import JournalEntryCsv
+from webapps.core.journal_entry.journal_entry_csv import DATASET, JournalEntryCsv
 from webapps.core.journal_entry.to_old_journal_entries import write_old_journal_entries
 from webapps.core.walk.walk import Walk
 from webapps.core.warehouse import load_dataset
 from webapps.core.warehouse.load_outcome import LoadOutcome, read_load_outcome
 from webapps.settings import OLD_SUBMIT_DIR, SUBMIT_DIR, TIMEZONE, WALKS, get_always_allow_review
-
-# the dataset of load_dataset a walk's submission is
-DATASET = "journal_entries"
 
 logger = logging.getLogger(__name__)
 

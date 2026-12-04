@@ -4,9 +4,9 @@ load of its submission highlighted."""
 from nicegui import events, ui
 
 from webapps.core.journal_entry.journal_entry_csv import (
-    CSV_COLUMNS,
     EDITABLE_COLUMNS,
     JournalEntryCsv,
+    get_csv_columns,
     get_row_absolute_position,
 )
 from webapps.core.warehouse.failures_feedback_cell import read_failures_feedback_cells, read_whole_row_statuses
@@ -16,26 +16,12 @@ from webapps.pages.walk_review.ui.failure_tooltip import FailureTooltip
 # the Quasar classes of a failure, by its status: a cell's stronger than a whole row's
 _CELL_CLASSES = {"fail": "bg-red-3", "warn": "bg-orange-2"}
 _ROW_CLASSES = {"fail": "bg-red-1", "warn": "bg-orange-1"}
-# the row's line in the csv, 1 for the first after the header: a failure's load_record_number
-# - sourceRowIndex: AG Grid's own place of the row in rowData, the csv's order, kept when the grid is sorted
-# - not AG Grid's rowNumbers: enterprise only, and NiceGUI ships the community modules
-# - no field: not a column of the csv, never written, never highlighted alone
-_LINE_COLUMN = {
-    "headerName": "line",
-    "colId": "line",
-    ":valueGetter": "params => params.node.sourceRowIndex + 1",
-    "editable": False,
-    "pinned": "left",
-    "width": 70,
-    "suppressSizeToFit": True,
-    "cellStyle": {"opacity": "0.5"},
-}
 
 
 class ReviewGrid(ui.aggrid):
-    """One line per row of the csv, its line number first (_LINE_COLUMN), then its columns in the csv's order, every
-    value as text.
+    """One line per row of the csv, in the csv's order, its columns in the csv's order, every value as text.
 
+    - not sorted: the rows stay in the csv's order
     - each edit is written to the csv at once, as it is typed: nothing is checked, staging judges it
     - only the EDITABLE_COLUMNS edited, the others greyed out
     - the csv read when the page is drawn, and again when failures are shown: a change made to it elsewhere shows
@@ -50,11 +36,13 @@ class ReviewGrid(ui.aggrid):
         self._tooltip = FailureTooltip()
         super().__init__(
             {
-                "columnDefs": [_LINE_COLUMN, *(_define_column(column) for column in CSV_COLUMNS)],
+                "columnDefs": [_define_column(column) for column in get_csv_columns()],
                 "rowData": journal.read_rows(),
                 # the key of the row: get_row_absolute_position in JavaScript, joined (_get_row_id)
                 ":getRowId": "params => [params.data.room, params.data.bench, params.data.spot].join('|')",
                 "defaultColDef": {
+                    # the rows stay in the csv's order
+                    "sortable": False,
                     ":cellClass": "params => params.context.cellClasses[params.node.id]?.[params.colDef.field]",
                 },
                 ":getRowClass": "params => params.context.rowClasses[params.node.id]",
@@ -95,7 +83,7 @@ class ReviewGrid(ui.aggrid):
         cell_classes: dict[str, dict[str, str]] = {}
         tooltip_keys: dict[str, dict[str, str]] = {}
         tooltips: list[list[FailuresFeedbackRow]] = []
-        for cell in read_failures_feedback_cells(failures, CSV_COLUMNS):
+        for cell in read_failures_feedback_cells(failures, get_csv_columns()):
             row_id = get_row_id(cell.load_record_number)
             if cell.status is not None:
                 cell_classes.setdefault(row_id, {})[cell.column] = _CELL_CLASSES[cell.status]

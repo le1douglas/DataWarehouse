@@ -52,6 +52,27 @@ models:
               config:
                 meta:
                   description: date_time is missing, not a date and time, or has no timezone offset
+      # the day as the source wrote it, the start of date_time's text (stg_journal_entries.sql)
+      # - no data test: it is null only when date_time is not a date and time, which not_null on date_time reports
+      - name: local_date
+        data_type: date
+      # decided by the web app and trusted, each accepted:
+      # - measured
+      # - unreliable: its judgment, such as a dry probe: ec, ph and temperature may be null
+      # - skipped: the room was skipped on purpose, date_time is when: ml, ec, ph and temperature must be null
+      - name: reading_status
+        data_type: text
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                meta:
+                  description: reading_status is missing
+          - elementary.expression_is_true_with_context:
+              arguments:
+                expression: "in ('measured', 'unreliable', 'skipped')"
+              config:
+                meta:
+                  description: reading_status is not measured, unreliable or skipped
       - name: device
         data_type: text
         data_tests:
@@ -157,25 +178,3 @@ models:
       # free text from the grower, such as no runoff: any text passes
       - name: remarks
         data_type: text
-      # decided by the web app and trusted, each accepted:
-      # - measured
-      # - unreliable: its judgment, such as a dry probe: ec, ph and temperature may be null
-      # - skipped: the room was skipped on purpose, date_time is when: ml, ec, ph and temperature must be null
-      # after the columns silver had, so each added by hand keeps the same order: reading_status, then local_date
-      - name: reading_status
-        data_type: text
-        data_tests:
-          - elementary.not_null_with_context:
-              config:
-                meta:
-                  description: reading_status is missing
-          - elementary.expression_is_true_with_context:
-              arguments:
-                expression: "in ('measured', 'unreliable', 'skipped')"
-              config:
-                meta:
-                  description: reading_status is not measured, unreliable or skipped
-      # the day as the source wrote it, the start of date_time's text (stg_journal_entries.sql)
-      # - no data test: it is null only when date_time is not a date and time, which not_null on date_time reports
-      - name: local_date
-        data_type: date

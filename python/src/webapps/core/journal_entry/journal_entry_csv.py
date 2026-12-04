@@ -12,22 +12,11 @@ from datetime import datetime
 from pathlib import Path
 
 from webapps.core.journal_entry.journal_entry import METRICS, AbsolutePosition, JournalEntry
+from webapps.core.warehouse import bronze_columns
 from webapps.settings import TIMEZONE
 
-# the columns of dw_bronze.brnz_journal_entries (postgres/01_create_schemas_and_tables.sql)
-CSV_COLUMNS = (
-    "date_time",
-    "device",
-    "spot",
-    "ml",
-    "ec",
-    "ph",
-    "temperature",
-    "room",
-    "bench",
-    "remarks",
-    "reading_status",
-)
+# the dataset of the csv: its bronze table is brnz_journal_entries, and its submission a load of it (submission.py)
+DATASET = "journal_entries"
 # the columns a review may set, by name: every other stays as the app wrote it
 EDITABLE_COLUMNS = ("ml", "ec", "ph", "temperature", "remarks")
 # the decimals of each live value
@@ -100,20 +89,26 @@ class JournalEntryCsv:
         self._create()
         with self.path.open(newline="") as file:
             reader = csv.DictReader(file)
-            if tuple(reader.fieldnames or ()) != CSV_COLUMNS:
+            if tuple(reader.fieldnames or ()) != get_csv_columns():
                 raise ValueError(f"header of {self.path.name} not recognized: {','.join(reader.fieldnames or ())}")
             return list(reader)
 
     def _write_rows(self, rows: list[dict[str, str]]) -> None:
         with self.path.open("w", newline="") as file:
-            writer = csv.DictWriter(file, fieldnames=CSV_COLUMNS, lineterminator="\n")
+            writer = csv.DictWriter(file, fieldnames=get_csv_columns(), lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
 
     def _create(self) -> None:
         if not self.path.exists():
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(",".join(CSV_COLUMNS) + "\n")
+            self.path.write_text(",".join(get_csv_columns()) + "\n")
+
+
+def get_csv_columns() -> tuple[str, ...]:
+    """The columns of the csv, in its order: those of dw_bronze.brnz_journal_entries, read when the app started
+    (bronze_columns)."""
+    return bronze_columns.get(DATASET)
 
 
 def get_row_absolute_position(row: dict[str, str]) -> AbsolutePosition:
@@ -150,7 +145,7 @@ def _format_row(entry: JournalEntry) -> dict[str, str]:
     }
     for metric in METRICS:
         row[metric] = format_live_value(metric, getattr(entry, metric))
-    return {column: row[column] for column in CSV_COLUMNS}
+    return {column: row[column] for column in get_csv_columns()}
 
 
 def _parse_row(row: dict[str, str]) -> JournalEntry:

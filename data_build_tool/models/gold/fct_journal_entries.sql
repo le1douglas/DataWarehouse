@@ -53,6 +53,7 @@ select
     journal_entries.row_id,
     assign_dates.date_time,
     journal_entries.local_date,
+    journal_entries.reading_status,
     journal_entries.device,
     journal_entries.absolute_position,
     assign_plants_batch.pp_number,
@@ -60,8 +61,7 @@ select
     assign_values.ec,
     assign_values.ph,
     assign_values.temperature,
-    journal_entries.remarks,
-    journal_entries.reading_status
+    journal_entries.remarks
 
 from journal_entries
 left join assign_dates on journal_entries.row_id = assign_dates.row_id

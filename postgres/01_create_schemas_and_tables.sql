@@ -41,16 +41,16 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_load_metadata_columns (
 -- - the load metadata columns from brnz_load_metadata_columns
 CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
     date_time TEXT,
+    reading_status TEXT,
     device TEXT,
+    room TEXT,
+    bench TEXT,
     spot TEXT,
     ml TEXT,
     ec TEXT,
     ph TEXT,
     temperature TEXT,
-    room TEXT,
-    bench TEXT,
     remarks TEXT,
-    reading_status TEXT,
     CONSTRAINT pk_brnz_journal_entries PRIMARY KEY (row_id)
 ) INHERITS (dw_bronze.brnz_load_metadata_columns);
 
