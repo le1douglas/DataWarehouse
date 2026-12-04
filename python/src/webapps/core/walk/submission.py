@@ -10,6 +10,7 @@ of how it is shown.
 """
 
 import asyncio
+import logging
 from datetime import datetime
 
 import httpx
@@ -23,6 +24,8 @@ from webapps.settings import OLD_SUBMIT_DIR, SUBMIT_DIR, TIMEZONE, WALKS, get_al
 
 # the dataset of load_dataset a walk's submission is
 DATASET = "journal_entries"
+
+logger = logging.getLogger(__name__)
 
 
 def is_submit_allowed(walk_name: str, journal: JournalEntryCsv) -> bool:
@@ -86,16 +89,22 @@ class Submission:
         return await asyncio.shield(self._load_task)
 
     async def _load(self) -> LoadOutcome:
-        """Loads the file written, waits for the load to end, and empties the csv when it is published."""
+        """Loads the file written, waits for the load to end, and empties the csv when it is published.
+
+        - its end logged, as the page that shows it may be gone: a warning when there is no report
+        """
         try:
             report = await load_dataset.load_file(DATASET, self.target)
         except (httpx.HTTPError, TimeoutError) as error:
+            logger.warning("%s: not loaded: %r", self.target.name, error)
             return LoadOutcome(headline=f"Not loaded: {error}", is_reported=False)
         if report is None:
+            logger.warning("%s: the load ended with no report", self.target.name)
             return LoadOutcome(
                 headline="The load ended with no report: Airflow's log of report_failures says why", is_reported=False
             )
         outcome = read_load_outcome(report)
+        logger.info("%s: %s", self.target.name, outcome.headline)
         if outcome.is_published:
             self._journal.empty()
         return outcome
