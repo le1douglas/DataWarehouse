@@ -1,4 +1,2 @@
 nicegui==3.18.0
 httpx==0.29.0
-SQLAlchemy==2.0.54
-psycopg[binary]==3.3.6

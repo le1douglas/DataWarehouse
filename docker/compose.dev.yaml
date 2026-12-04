@@ -81,11 +81,6 @@ services:
       # webapps
       RELEASE: ${RELEASE}
       AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2
-      POSTGRESQL_SERVER: postgres
-      POSTGRESQL_PORT: "5432"
-      POSTGRESQL_DB: ${POSTGRES_DB}
-      POSTGRESQL_USER: ${POSTGRES_USER}
-      POSTGRESQL_PASSWORD: ${POSTGRES_PASSWORD}
       WATCHFILES_FORCE_POLLING: "true"
       # psql: a bare "psql" reaches the warehouse
       PGPASSWORD: ${POSTGRES_PASSWORD}

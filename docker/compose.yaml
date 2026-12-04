@@ -217,11 +217,6 @@ services:
     environment:
       TZ: *timezone
       RELEASE: ${RELEASE} # the version the home page shows: the git tag in prod, dev in dev
-      POSTGRESQL_SERVER: *postgres_host
-      POSTGRESQL_PORT: *postgres_port
-      POSTGRESQL_DB: *postgres_db
-      POSTGRESQL_USER: *postgres_user
-      POSTGRESQL_PASSWORD: *postgres_password
       USER_FILES_MOUNT: *user_files_mount # the review page exports a walk's csv to its subfolder
       WORK_IN_PROGRESS_MOUNT: *work_in_progress_mount # the csv of each walk, until it is exported
       AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2 # the review page loads an exported walk through it
@@ -240,9 +235,8 @@ services:
     # airflow first: the app reads the bronze columns from it as it starts, and stops when it gets none
     # (python/src/webapps/core/warehouse/bronze_columns.py)
     # - the api server takes the run, the dag-processor reads get_bronze_columns, the scheduler runs it
+    # - no postgres: the app reaches the warehouse only through airflow
     depends_on:
-      postgres:
-        condition: service_started
       airflow-api-server:
         condition: service_healthy
       airflow-dag-processor:
