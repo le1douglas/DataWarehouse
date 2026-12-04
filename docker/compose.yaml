@@ -25,6 +25,9 @@ x-airflow-env: &airflow_env
   AIRFLOW__CORE__DEFAULT_TIMEZONE: *timezone
   # tasks run in the scheduler container, one process each: no Celery, no Redis
   AIRFLOW__CORE__EXECUTOR: LocalExecutor
+  # the most task workers of the LocalExecutor, each a process kept alive once started (~80 MB). one load at a time
+  # and the publish pool's one slot need few: 10 leaves headroom. airflow's default, 32, held 2.6 GB
+  AIRFLOW__CORE__PARALLELISM: "10"
   AIRFLOW__CORE__LOAD_EXAMPLES: "false"
   # mounted from the repo in dev, copied into the image in prod
   AIRFLOW__CORE__DAGS_FOLDER: /usr/app/airflow/dags
