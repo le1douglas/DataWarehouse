@@ -21,6 +21,8 @@ from webapps.warehouse.failures_feedback_row import read_failures_feedback_rows
 
 # the dataset of load_dataset a walk's export is
 DATASET = "journal_entries"
+# temporary, while the load report is tried out: Export always on, complete walk or not, and after a published load
+EXPORT_ALWAYS = True
 
 
 @ui.page("/walk/{name}/review")
@@ -33,7 +35,8 @@ def draw_walk_review_page(name: str) -> None:
         return
     journal = JournalEntryCsv(get_work_in_progress_csv_path(name))
     # read once: the grid adds, deletes and moves no row, so the walk stays as complete as it was
-    is_complete = Walk(WALKS[name], journal).is_complete()
+    # - not read with EXPORT_ALWAYS: Walk parses the values, and a test csv holds ones it cannot, such as ml 3.5
+    is_complete = EXPORT_ALWAYS or Walk(WALKS[name], journal).is_complete()
 
     async def export() -> None:
         """Copies the csv to EXPORT_DIR, named by today and the walk, <yyyy-mm-dd>-<walk>.csv. Asks first when
@@ -86,7 +89,7 @@ def draw_walk_review_page(name: str) -> None:
         if published:
             journal.empty()
             grid.empty()
-            export_button.set_enabled(False)
+            export_button.set_enabled(EXPORT_ALWAYS)
         else:
             grid.show_failures(read_failures_feedback_rows(report))
 

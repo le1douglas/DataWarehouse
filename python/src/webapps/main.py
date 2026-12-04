@@ -15,10 +15,10 @@ from webapps.pages import home_page, walk_page, walk_review_page  # noqa: F401
 if __name__ in {"__main__", "__mp_main__"}:
     # - show=False: there is no browser in the container to open
     # - the reload polls python/src only, not the whole repo (the working directory), so a save comes through at once
-    # - *.js too: pens/one_pen.js is read when its module is imported
+    # - *.js too: pens/one_pen.js is read when its module is imported. *.vue: ui/cell_tooltip.vue
     ui.run(
         title="Web apps",
         show=False,
         uvicorn_reload_dirs=str(Path(__file__).parents[1]),
-        uvicorn_reload_includes="*.py, *.js",
+        uvicorn_reload_includes="*.py, *.js, *.vue",
     )

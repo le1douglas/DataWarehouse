@@ -17,7 +17,8 @@ _FAILURES_LOAD = read_query(__file__, "failures_load")
 _FAILURES_ROWS = read_query(__file__, "failures_rows")
 
 
-# the json, outside in: a report holds the load's failures and its records, a record holds its row failures
+# the json, outside in: a report holds the load's failures and its records, a record holds its row failures, a row
+# failure its fields
 
 
 class LoadFailure(TypedDict):
@@ -26,15 +27,22 @@ class LoadFailure(TypedDict):
     description: str
 
 
+class FailureField(TypedDict):
+    # a staging column a test names, in one record
+    # - value: as staging judged it, after the cast
+    # - sent: each file column it comes from (the lineage) → the text the file sent, empty for one made from no file
+    #   column
+    value: Any
+    sent: dict[str, str]
+
+
 class RowFailure(TypedDict):
     # a test that failed or warned on one record (ctl_failures__rows)
-    # - staging_fields: each staging column the test names → its value as staging judged it
-    # - bronze_fields: each file column those come from → the text the file sent
-    # - both none: the test names no column, the whole row
+    # - fields: each staging column the test names → its value and the text it comes from
+    # - fields none: the test names no column, the whole row
     status: str
     description: str
-    staging_fields: dict[str, Any] | None
-    bronze_fields: dict[str, str] | None
+    fields: dict[str, FailureField] | None
 
 
 class RecordFailures(TypedDict):
@@ -67,20 +75,17 @@ def _make_load_failure(failure: dict[str, Any]) -> LoadFailure:
     return LoadFailure(status=failure["test_status"], description=failure["test_description"])
 
 
+def _make_field(failure: dict[str, Any], column: str, lineage: dict[str, tuple[str, ...]]) -> FailureField:
+    (value,) = _get_values(failure["failing_row"], [column], "failing_row").values()
+    sent = _get_values(failure["source_row"], get_field_cells(column, lineage), "source_row")
+    return FailureField(value=value, sent=sent)
+
+
 def _make_row_failure(failure: dict[str, Any], lineage: dict[str, tuple[str, ...]]) -> RowFailure:
-    staging_fields = None
-    bronze_fields = None
+    fields = None
     if failure["field"] is not None:
-        staging_columns = split_field(failure["field"])
-        bronze_columns = get_field_cells(failure["field"], lineage)
-        staging_fields = _get_values(failure["failing_row"], staging_columns, "failing_row")
-        bronze_fields = _get_values(failure["source_row"], bronze_columns, "source_row")
-    return RowFailure(
-        status=failure["test_status"],
-        description=failure["test_description"],
-        staging_fields=staging_fields,
-        bronze_fields=bronze_fields,
-    )
+        fields = {column: _make_field(failure, column, lineage) for column in split_field(failure["field"])}
+    return RowFailure(status=failure["test_status"], description=failure["test_description"], fields=fields)
 
 
 def _group_by_record(row_failures: list[dict[str, Any]], lineage: dict[str, tuple[str, ...]]) -> list[RecordFailures]:

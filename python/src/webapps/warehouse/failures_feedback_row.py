@@ -6,7 +6,8 @@
 """
 
 from dataclasses import dataclass
-from typing import Any
+
+from webapps.warehouse.failures_feedback_field import FailuresFeedbackField
 
 
 @dataclass(frozen=True)
@@ -16,21 +17,25 @@ class FailuresFeedbackRow:
     - load_record_number: the row's place in the file, 1 for the first row after the header
     - status: fail or warn
     - description: the test's message, meta.description
-    - bronze_fields: each file column to highlight → the text the file sent. an empty cell is "", never None
-    - staging_fields: each staging column the test names → its value as staging judged it, None when it could not be
-      cast. absolute_position, from room, bench and spot, is one of them: not a column of the file
-    - both None: the test names no column, the whole row is highlighted
+    - fields: each staging column the test names → its value and the file's cells it comes from. None: the test
+      names no column, the whole row is highlighted
     """
 
     load_record_number: int
     status: str
     description: str
-    bronze_fields: dict[str, str] | None
-    staging_fields: dict[str, Any] | None
+    fields: dict[str, FailuresFeedbackField] | None
 
     def is_whole_row(self) -> bool:
         """The test names no column: the whole row is highlighted, not a cell."""
-        return self.bronze_fields is None
+        return self.fields is None
+
+    def get_cells(self) -> tuple[str, ...]:
+        """The file columns to highlight: the cells every field comes from, each once. empty for a whole row"""
+        cells = {}
+        for field in (self.fields or {}).values():
+            cells.update(dict.fromkeys(field.sent))
+        return tuple(cells)
 
 
 def read_failures_feedback_rows(report: dict) -> list[FailuresFeedbackRow]:
@@ -41,9 +46,14 @@ def read_failures_feedback_rows(report: dict) -> list[FailuresFeedbackRow]:
             load_record_number=record["load_record_number"],
             status=failure["status"],
             description=failure["description"],
-            bronze_fields=failure["bronze_fields"],
-            staging_fields=failure["staging_fields"],
+            fields=_read_fields(failure["fields"]),
         )
         for record in report["failures_rows"]
         for failure in record["failures"]
     ]
+
+
+def _read_fields(fields: dict | None) -> dict[str, FailuresFeedbackField] | None:
+    if fields is None:
+        return None
+    return {column: FailuresFeedbackField(value=field["value"], sent=field["sent"]) for column, field in fields.items()}
