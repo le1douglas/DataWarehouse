@@ -1,4 +1,4 @@
--- runs on the postgres container's first start, on an empty volume
+-- run by postgres-init (docker/compose.yaml) on every up, so it must stay safe to run again: if not exists throughout
 -- by hand: psql -v ON_ERROR_STOP=1 -f postgres/01_create_schemas_and_tables.sql
 -- from an editor's SQL tab, a failure leaves the transaction open: run ROLLBACK
 --

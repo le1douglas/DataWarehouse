@@ -24,24 +24,10 @@ function Assert-Ready([string]$envFile) {
 }
 
 function Start-Warehouse([string[]]$Compose) {
-    # postgres alone first: airflow-init needs the airflow database, which the init scripts make only on an empty volume
-    # - --wait returns after the init scripts: the healthcheck is over tcp
-    Write-Host 'starting postgres'
-    & docker @Compose up -d --wait postgres
-    Assert-Ok 'starting postgres'
-
-    # a volume from before airflow has no airflow database
-    $exists = & docker @Compose exec -T postgres psql -U postgres -d postgres -Atc "select 1 from pg_database where datname = 'airflow'"
-    Assert-Ok 'looking for the airflow database'
-    if ($exists -ne '1') {
-        Write-Host 'creating the airflow database'
-        & docker @Compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/00_create_airflow_database.sql
-        Assert-Ok 'creating the airflow database'
-    }
-
-    # the other airflow services wait for airflow-init, and up fails when it does
-    Write-Host 'starting airflow and the web apps'
-    & docker @Compose up -d
+    # every service, in compose's order: postgres-init makes the airflow database and runs the ddl, then airflow-init
+    # - --wait returns once each service is healthy or its one-shot exited 0, and fails when one does not
+    Write-Host 'starting the warehouse, airflow and the web apps'
+    & docker @Compose up -d --wait
     Assert-Ok 'docker compose up'
 }
 
