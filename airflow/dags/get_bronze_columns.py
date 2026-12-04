@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from airflow.sdk import Param, dag, get_current_context, task
 from airflow.sdk.exceptions import AirflowFailException
 from utils.database import connect, get_bronze_column_names
+from utils.datasets import list_datasets
 
 
 @dag(
@@ -24,13 +25,14 @@ from utils.database import connect, get_bronze_column_names
     tags=["webapps"],
     params={
         # the bronze table is brnz_<dataset>
-        "dataset": Param(type="string", minLength=1, description="the dataset, such as journal_entries"),
+        "dataset": Param(type="string", enum=list_datasets(), description="the dataset whose columns to get"),
     },
 )
 def get_bronze_columns():
     @task
     def get_columns() -> list[str]:
-        # no columns: no bronze table of that name, so the run fails instead of handing the webapp an empty file
+        # no columns: a staging model without its bronze table, so the run fails instead of handing the webapp an
+        # empty file
         # - at once: a retry would find none again
         dataset = get_current_context()["params"]["dataset"]
         with connect() as connection:

@@ -13,12 +13,10 @@ from uuid import uuid7
 from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.sdk import Param, TriggerRule, dag, get_current_context, task
 from utils.control import ctl_loads
+from utils.datasets import list_datasets
 from utils.dbt_task import DBT_STATE_FOLDER_LOAD, make_dbt_task, restore_keys
 from utils.failures_feedback import failures_report
 from utils.ingestion import csv_file, ingest_file, user_files
-
-# the name gives the bronze table (brnz_<dataset>) and the dbt models (stg_, slvr_<dataset>)
-_DATASETS = ["journal_entries", "plants_batches"]
 
 # the run's load_id, to dbt as a var: staging selects only that load (macros/is_selected_load.sql)
 # - a var changes dbt's parse, so the load's folder parses the whole project again once per load: a few seconds
@@ -43,7 +41,7 @@ _RECORD_RETRIES = {"retries": 3, "retry_delay": timedelta(seconds=30)}
     tags=["load"],
     params={
         # the name gives the bronze table (brnz_<dataset>) and the dbt models (stg_, slvr_<dataset>)
-        "dataset": Param(type="string", enum=_DATASETS, description="the dataset the file belongs to"),
+        "dataset": Param(type="string", enum=list_datasets(), description="the dataset the file belongs to"),
         # relative to the user files folder (USER_FILES_DIR in the env file)
         "file_path": Param(
             type="string",
@@ -74,7 +72,7 @@ def load_dataset():
     # the staging view of the load and every data test of it
     # - any failure, a data test or a dbt error, refuses the whole load: the file is fixed and sent again
     # - what failed is in dw_control.ctl_failures__rows and ctl_failures__load
-    # - params.dataset is one of _DATASETS: airflow checks the params when the run starts
+    # - params.dataset is one of list_datasets: airflow checks the params when the run starts
     # - the view keeps the load_id until the next audit: publish reads it from there
     audit = make_dbt_task("audit", "build --select stg_{{ params.dataset }}", DBT_STATE_FOLDER_LOAD, _DBT_LOAD_VAR)
 
