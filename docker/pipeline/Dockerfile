@@ -1,26 +1,15 @@
 # the pipeline: airflow and dbt. paths are relative to the repo root, the build context
-# three stages:
-# - venvs: airflow and dbt, each in its own venv. only their requirements files, so a change to a model or a dag does
-#   not rebuild it
-# - runtime: venvs plus the projects and the dbt packages. prod runs it, dev mounts the repo on top
-# - dev: venvs plus the apps' venvs, the dev tools and psql. the dev container only
+# the stages:
+# - base: python and the env every stage shares
+# - venv-<name>: one venv each, from its own requirements file only, so a change to one rebuilds only its stage
+#   - pip's cache is a cache mount: kept by the builder between builds, never in the image
+#   - the requirements file is a bind mount: read by the install, never in a layer
+# - venv-<name>-pytest: pytest on top of a venv whose code it tests. dev only
+# - runtime: the airflow and dbt venvs plus the projects and the dbt packages. prod runs it, dev mounts the repo on top
+# - dev: every venv, the dev tools, git and psql. the dev container only
 
 # the same base as the other images
-FROM python:3.14-slim AS venvs
-
-# git: the dev container's, and dbt deps for a package from a git url
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends git \
-    && rm -rf /var/lib/apt/lists/*
-
-# one venv each: airflow's constraints would otherwise force their versions on dbt
-COPY docker/pipeline/requirements-airflow.txt /tmp/requirements/airflow.txt
-COPY docker/pipeline/requirements-dbt.txt /tmp/requirements/dbt.txt
-RUN for venv in airflow dbt; do \
-        python -m venv /opt/venvs/$venv \
-        && /opt/venvs/$venv/bin/pip install --no-cache-dir -r /tmp/requirements/$venv.txt || exit 1; \
-    done \
-    && rm -rf /tmp/requirements
+FROM python:3.14-slim AS base
 
 # airflow and dbt from any folder, each with the python of its own venv
 ENV PATH=/opt/venvs/airflow/bin:/opt/venvs/dbt/bin:$PATH \
@@ -29,7 +18,47 @@ ENV PATH=/opt/venvs/airflow/bin:/opt/venvs/dbt/bin:$PATH \
     DBT_PROFILES_DIR=/usr/app/data_build_tool \
     PYTHONUNBUFFERED=1
 
-FROM venvs AS runtime
+# one venv each: airflow's constraints would otherwise force their versions on dbt
+FROM base AS venv-airflow
+RUN --mount=type=bind,source=docker/pipeline/requirements-airflow.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/pip \
+    python -m venv /opt/venvs/airflow \
+    && /opt/venvs/airflow/bin/pip install -r /tmp/requirements.txt
+
+FROM base AS venv-dbt
+RUN --mount=type=bind,source=docker/pipeline/requirements-dbt.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/pip \
+    python -m venv /opt/venvs/dbt \
+    && /opt/venvs/dbt/bin/pip install -r /tmp/requirements.txt
+
+FROM base AS venv-webapps
+RUN --mount=type=bind,source=docker/webapps/requirements-webapps.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/pip \
+    python -m venv /opt/venvs/webapps \
+    && /opt/venvs/webapps/bin/pip install -r /tmp/requirements.txt
+
+FROM base AS venv-tools
+RUN --mount=type=bind,source=docker/pipeline/requirements-tools.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/pip \
+    python -m venv /opt/venvs/tools \
+    && /opt/venvs/tools/bin/pip install -r /tmp/requirements.txt
+
+# pytest goes into each venv whose code it tests, so it can import that code: the web apps, and the dags' utils
+# - airflow's constraints pin none of pytest's own libraries, and it moves none of their pins
+FROM venv-airflow AS venv-airflow-pytest
+RUN --mount=type=bind,source=docker/pipeline/requirements-pytest.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/pip \
+    /opt/venvs/airflow/bin/pip install -r /tmp/requirements.txt
+
+FROM venv-webapps AS venv-webapps-pytest
+RUN --mount=type=bind,source=docker/pipeline/requirements-pytest.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/pip \
+    /opt/venvs/webapps/bin/pip install -r /tmp/requirements.txt
+
+FROM base AS runtime
+
+COPY --from=venv-airflow /opt/venvs/airflow /opt/venvs/airflow
+COPY --from=venv-dbt /opt/venvs/dbt /opt/venvs/dbt
 
 # at the paths the repo is mounted at in dev, so the mount hides them
 COPY data_build_tool/ /usr/app/data_build_tool/
@@ -46,15 +75,16 @@ WORKDIR /usr/app
 # compose gives the component, such as "scheduler" or "api-server"
 ENTRYPOINT ["airflow"]
 
-# dev: the dev container, from venvs, so airflow and dbt are runtime's exact build
+# dev: the dev container, from the same venv stages as runtime, so airflow and dbt are runtime's build, plus pytest
 # - not from runtime: the repo mount hides its projects, and a change to a model would rebuild this stage
 # - node, Claude Code and pwsh come from the features of .devcontainer/dev/devcontainer.json
-FROM venvs AS dev
+FROM base AS dev
 
 # - libatomic1: node needs it, and the slim image lacks it
 # - curl and ca-certificates: to fetch the signing key of postgresql's package source, below
+# - git: the dev container's
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libatomic1 curl ca-certificates \
+    && apt-get install -y --no-install-recommends libatomic1 curl ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
 
 # psql, pg_dump and pg_restore at the server's major version, from postgresql's package source: debian has only 17
@@ -68,20 +98,10 @@ RUN install -d /usr/share/postgresql-common/pgdg \
     && apt-get install -y --no-install-recommends postgresql-client-18 \
     && rm -rf /var/lib/apt/lists/*
 
-# one venv per app, from its own requirements file, and one for the dev tools
-# - pytest goes into each venv whose code it tests, so it can import that code: the web apps, and the dags' utils
-# - airflow's constraints pin none of pytest's own libraries, and it moves none of their pins
-COPY docker/webapps/requirements-webapps.txt /tmp/requirements/webapps.txt
-COPY docker/pipeline/requirements-tools.txt /tmp/requirements/tools.txt
-COPY docker/pipeline/requirements-pytest.txt /tmp/requirements/pytest.txt
-RUN for venv in webapps tools; do \
-        python -m venv /opt/venvs/$venv \
-        && /opt/venvs/$venv/bin/pip install --no-cache-dir -r /tmp/requirements/$venv.txt || exit 1; \
-    done \
-    && for venv in webapps airflow; do \
-        /opt/venvs/$venv/bin/pip install --no-cache-dir -r /tmp/requirements/pytest.txt || exit 1; \
-    done \
-    && rm -rf /tmp/requirements
+COPY --from=venv-airflow-pytest /opt/venvs/airflow /opt/venvs/airflow
+COPY --from=venv-dbt /opt/venvs/dbt /opt/venvs/dbt
+COPY --from=venv-webapps-pytest /opt/venvs/webapps /opt/venvs/webapps
+COPY --from=venv-tools /opt/venvs/tools /opt/venvs/tools
 
 # webapps first, so "python" and "pytest" are the web apps'. each tool still runs with its own venv's python
 ENV PATH=/opt/venvs/webapps/bin:/opt/venvs/tools/bin:$PATH
