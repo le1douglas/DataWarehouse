@@ -17,6 +17,7 @@ state = 'accepted'
 state_description = 'state_description'
 uri = 'uri'
 silver = slvr_dataset
+database = data_warehouse
 
 # a query here orders by columns it does not select, so not by their number
 [sqlfluff:rules:ambiguous.column_references]

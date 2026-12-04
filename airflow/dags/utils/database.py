@@ -22,15 +22,18 @@ order by columns.ordinal_position
 """
 
 
-def connect() -> psycopg.Connection:
+def connect(dbname: str | None = None, autocommit: bool = False) -> psycopg.Connection:
     # dbt's connection (data_build_tool/profiles.yml), set on the scheduler (docker/compose.yaml)
     # - as a context manager it commits, or rolls back on an error, then closes
+    # dbname: the warehouse when none, another database of the server otherwise, such as postgres
+    # autocommit: each statement its own transaction, for what cannot run in one, such as drop database
     return psycopg.connect(
         host=os.environ["DBT_HOST"],
         port=os.environ["DBT_PORT"],
-        dbname=os.environ["DBT_DBNAME"],
+        dbname=dbname or os.environ["DBT_DBNAME"],
         user=os.environ["DBT_USER"],
         password=os.environ["DBT_ENV_SECRET_PASSWORD"],
+        autocommit=autocommit,
     )
 
 

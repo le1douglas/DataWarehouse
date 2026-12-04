@@ -142,7 +142,7 @@ services:
       dockerfile: docker/Dockerfile
       target: runtime # prod's. dev builds the stage without the code and mounts the repo (compose.dev.yaml)
     pull_policy: missing
-    # - the publish pool, one slot (_PUBLISH_POOL in airflow/dags/utils/dbt_task.py). pools set creates or updates it
+    # - the publish pool, one slot (PUBLISH_POOL in airflow/dags/utils/dbt_task.py). pools set creates or updates it
     # - no dbt deps: the dbt packages are in the image, dev's too
     entrypoint: ["bash", "-c"]
     command:

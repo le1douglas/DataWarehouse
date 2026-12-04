@@ -6,9 +6,9 @@ from airflow.providers.standard.operators.bash import BashOperator
 from airflow.sdk import TriggerRule
 
 # one slot, so one dbt task of the dags runs at a time: load_dataset's never meets refresh_gold's on gold
-# - every dbt task, so a new one that alters gold cannot leave it out
+# - every dbt task, so a new one that alters gold cannot leave it out. reset_database's drop of the warehouse too
 # - created by airflow-init (docker/compose.yaml)
-_PUBLISH_POOL = "publish"
+PUBLISH_POOL = "publish"
 
 # the folders of the dbt-state volume, one per role: where dbt writes its target and logs (x-dbt-env in
 # docker/compose.yaml)
@@ -38,7 +38,7 @@ def make_dbt_task(
     # dbt_vars: the --vars of a load (load_dataset), empty otherwise
     # - every dbt task of a dag passes the same, so they share one parse in the dag's folder
     # kwargs: any other BashOperator argument, such as trigger_rule
-    # - in the publish pool (_PUBLISH_POOL), as every dbt task
+    # - in the publish pool (PUBLISH_POOL), as every dbt task
     # - dbt reads the project from the folder it runs in (DBT_PROJECT_DIR: docker/Dockerfile), so a new or
     #   changed model or test reaches the next run at once
     folders = f"--target-path {dbt_state_output_folder}/target --log-path {dbt_state_output_folder}/logs"
@@ -46,7 +46,7 @@ def make_dbt_task(
         task_id=task_id,
         bash_command=" ".join(part for part in ["dbt", command, dbt_vars, folders] if part),
         cwd=os.environ["DBT_PROJECT_DIR"],
-        pool=_PUBLISH_POOL,
+        pool=PUBLISH_POOL,
         **kwargs,
     )
 
@@ -60,7 +60,7 @@ def check_connection(dbt_state_output_folder: str) -> BashOperator:
         task_id="check_connection",
         bash_command=f"dbt debug --connection --log-path {dbt_state_output_folder}/logs",
         cwd=os.environ["DBT_PROJECT_DIR"],
-        pool=_PUBLISH_POOL,
+        pool=PUBLISH_POOL,
     )
 
 
