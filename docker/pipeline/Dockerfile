@@ -7,7 +7,8 @@
 # - venv-<name>-pytest: pytest on top of a venv whose code it tests. dev only
 # - venv-dbt-sqlfluff: sqlfluff on top of the dbt venv. dev only
 # - dbt-packages: the dbt packages, from packages.yml and package-lock.yml only
-# - runtime: the airflow and dbt venvs and the dbt packages, plus the projects. prod runs it, dev mounts the repo on top
+# - pipeline-deps: the airflow and dbt venvs and the dbt packages, no code. dev's airflow services, with the repo mounted
+# - runtime: pipeline-deps plus the projects. prod's
 # - dev: every venv, the dbt packages, the dev tools, git and psql. the dev container only
 
 # the same base as the other images
@@ -78,13 +79,23 @@ RUN --mount=type=bind,source=data_build_tool/packages.yml,target=/tmp/dbt-packag
         "$DBT_PACKAGES_INSTALL_PATH" > dbt_project.yml \
     && dbt deps --project-dir /tmp/dbt-packages
 
-FROM base AS runtime
+# what airflow and dbt need, without the code: dev's airflow services run it with the repo mounted, so an edit to a
+# model or a dag changes no image and recreates no container
+FROM base AS pipeline-deps
 
 COPY --from=venv-airflow /opt/venvs/airflow /opt/venvs/airflow
 COPY --from=venv-dbt /opt/venvs/dbt /opt/venvs/dbt
 COPY --from=dbt-packages /opt/dbt-packages /opt/dbt-packages
 
-# at the paths the repo is mounted at in dev, so the mount hides them
+WORKDIR /usr/app
+
+# compose gives the component, such as "scheduler" or "api-server"
+ENTRYPOINT ["airflow"]
+
+# prod's: pipeline-deps plus the code, the one copy of it
+FROM pipeline-deps AS runtime
+
+# at the paths the repo is mounted at in dev
 COPY data_build_tool/ /usr/app/data_build_tool/
 COPY airflow/ /usr/app/airflow/
 
@@ -92,11 +103,6 @@ COPY airflow/ /usr/app/airflow/
 #   but the profile needs every env var: placeholders, for this command only
 RUN DBT_HOST=build DBT_PORT=0 DBT_DBNAME=build DBT_USER=build DBT_ENV_SECRET_PASSWORD=build TZ=Europe/Amsterdam \
         dbt parse
-
-WORKDIR /usr/app
-
-# compose gives the component, such as "scheduler" or "api-server"
-ENTRYPOINT ["airflow"]
 
 # dev: the dev container, from the same venv stages as runtime, so airflow and dbt are runtime's build, plus pytest
 # - not from runtime: the repo mount hides its projects, and a change to a model would rebuild this stage

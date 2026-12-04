@@ -33,15 +33,14 @@ test-paths: ["tests"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
 
-# the image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/pipeline/Dockerfile). dev still installs its own in
-# the dbt-state volume (docker/compose.dev.yaml)
+# every image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/pipeline/Dockerfile), dev's too: a change to
+# packages.yml needs an image build
 packages-install-path: "{{ env_var('DBT_PACKAGES_INSTALL_PATH', 'dbt_packages') }}"
 
-# the interactive target and dev's packages, never another role's folder
+# the interactive target only, never another role's folder, nor the image's packages
 # - outside the project, so dbt clean needs --no-clean-project-files-only
 clean-targets:
   - "{{ env_var('DBT_TARGET_PATH', 'target') }}"
-  - "{{ env_var('DBT_PACKAGES_INSTALL_PATH', 'dbt_packages') }}"
 
 models:
   data_build_tool:

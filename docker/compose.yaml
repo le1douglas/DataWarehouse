@@ -63,12 +63,12 @@ x-dbt-env: &dbt_env
   DBT_METADATA_EXPORT_DIR: /dbt-state/metadata-export
 
 # what every airflow component shares. the logs are one volume, so the api server shows what the scheduler's tasks wrote
+# - one image, built only through airflow-init: several services building one tag at once race, and the image id
+#   would change on every build
+# - never pulled: the image is local only. airflow-init builds it when missing
 x-airflow: &airflow
-  build:
-    context: .. # the repo root. Dockerfile.dockerignore keeps only what the image needs
-    dockerfile: docker/pipeline/Dockerfile
-    target: runtime # dev builds it too, with the repo mounted on top (compose.dev.yaml)
   image: pipeline:${RELEASE}
+  pull_policy: never
   environment: *airflow_env
   volumes:
     - airflow-logs:/opt/airflow/logs
@@ -134,17 +134,19 @@ services:
   # airflow: one image, one container per component. airflow-init prepares the others and exits
   airflow-init:
     <<: *airflow
-    environment:
-      <<: [*airflow_env, *dbt_env]
+    # the one service that builds the airflow image
+    build:
+      context: .. # the repo root. Dockerfile.dockerignore keeps only what the image needs
+      dockerfile: docker/pipeline/Dockerfile
+      target: runtime # prod's. dev builds the stage without the code and mounts the repo (compose.dev.yaml)
+    pull_policy: missing
     # - the publish pool, one slot (_PUBLISH_POOL in airflow/dags/utils/dbt_task.py). pools set creates or updates it
-    # - dev's dbt packages, kept in the volume (compose.dev.yaml); prod has them in the image
-    # - $$ leaves the variables to bash
+    # - no dbt deps: the dbt packages are in the image, dev's too
     entrypoint: ["bash", "-c"]
     command:
       - >-
         airflow db migrate
         && airflow pools set publish 1 "one dbt task of the dags at a time"
-        && { [ -z "$$DBT_PACKAGES_INSTALL_PATH" ] || dbt deps; }
     # after postgres-init: the airflow database exists
     depends_on:
       postgres-init:
