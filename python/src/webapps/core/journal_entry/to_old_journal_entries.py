@@ -1,5 +1,5 @@
 """Temporary: the csv of a walk in the old journal entries format, the Bluelab export written before the new csv
-schema. Written by the review page's Export, next to the new csv, until nothing reads the old format.
+schema. Written by the review page's Submit, next to the new csv, until nothing reads the old format.
 
 The old format has no spot, bench or reading_status:
 - a spot is told only by its place in its room, so the rows are in the walk's order

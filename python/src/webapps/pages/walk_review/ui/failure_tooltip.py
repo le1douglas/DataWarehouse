@@ -1,5 +1,5 @@
-"""The tooltip of a cell of the review grid the load of the export failed or warned on: what each test said, what the
-file sent and what staging made of it. One box for every cell, next to the pointer (failure_tooltip.vue).
+"""The tooltip of a cell of the review grid the load of the submission failed or warned on: what each test said, what
+the file sent and what staging made of it. One box for every cell, next to the pointer (failure_tooltip.vue).
 
 - a tooltip per key, its failures built in Python as NiceGUI elements: tooltip.add_failures(key, failures)
 - the grid names each cell's key in its context, tooltipKeys: {row id: {column: key}}. a cell without one shows none

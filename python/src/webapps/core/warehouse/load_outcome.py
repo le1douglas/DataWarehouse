@@ -1,5 +1,5 @@
 """What a load of a file ended with, from its report (load_dataset.load_file), or why there is none: what the review
-page shows after an export."""
+page shows after a submission."""
 
 from dataclasses import dataclass, field
 

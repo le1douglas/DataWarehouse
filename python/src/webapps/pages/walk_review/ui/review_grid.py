@@ -1,5 +1,5 @@
 """The grid of the review page: every row of the walk's csv, each value edited in place, and the failures of the
-load of its export highlighted."""
+load of its submission highlighted."""
 
 from nicegui import events, ui
 
@@ -75,10 +75,11 @@ class ReviewGrid(ui.aggrid):
         self.update()
 
     def show_failures(self, failures: list[FailuresFeedbackRow]) -> None:
-        """Highlights the failures of the load of the export, the ones before gone, the grid drawn again from the csv.
+        """Highlights the failures of the load of the submission, the ones before gone, the grid drawn again from the
+        csv.
 
         - which cell and which row shows which failures, in which status: FailuresFeedbackCell's
-        - the export is the csv copied: a failure's load_record_number is its row in the csv, 1 for the first
+        - the submission is the csv copied: a failure's load_record_number is its row in the csv, 1 for the first
         - cells with the same failures share one tooltip: its key, their place among the tooltips
         - drawn again from the csv, not from rowData: the grid's rowData is the csv as the page was drawn, without
           the edits since

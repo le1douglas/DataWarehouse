@@ -58,13 +58,13 @@ def get_work_in_progress_csv_path(walk: str) -> Path:
 
 # the user files (USER_FILES_DIR in the env file), at the same path as in airflow: a load's file_path is relative to it
 USER_FILES_MOUNT = Path(os.environ["USER_FILES_MOUNT"])
-# the folder the review page exports the csv of a walk to, <yyyy-mm-dd>-<walk>.csv: the app's subfolder of the user
+# the folder the review page submits the csv of a walk to, <yyyy-mm-dd>-<walk>.csv: the app's subfolder of the user
 # files, which the loads read. made when missing
-EXPORT_DIR = USER_FILES_MOUNT / "webapps" / "journal_entries"
-# temporary: the folder the same export writes the walk to in the old format
+SUBMIT_DIR = USER_FILES_MOUNT / "webapps" / "journal_entries"
+# temporary: the folder the same submission writes the walk to in the old format
 # (core/journal_entry/to_old_journal_entries.py)
-# - next to EXPORT_DIR, in the same user files (USER_FILES_DIR in the env file): dev and prod each have their own
-OLD_EXPORT_DIR = USER_FILES_MOUNT / "webapps" / "old_journal_entries"
+# - next to SUBMIT_DIR, in the same user files (USER_FILES_DIR in the env file): dev and prod each have their own
+OLD_SUBMIT_DIR = USER_FILES_MOUNT / "webapps" / "old_journal_entries"
 # Airflow's REST API, which the review page starts a load through (core/warehouse/load_dataset.py)
 AIRFLOW_API_URL = os.environ["AIRFLOW_API_URL"]
 
@@ -89,7 +89,7 @@ def set_pen(pen: str) -> None:
     app.storage.general[PEN_STORAGE_KEY] = pen
 
 
-# Review (walk page) and Export (review page) allowed only once every journal entry of the walk is confirmed, until
+# Review (walk page) and Submit (review page) allowed only once every journal entry of the walk is confirmed, until
 # the settings dialog sets otherwise. True: allowed always, complete walk or not
 # - set True to try out the load report on a test csv: the walk cannot parse its values, such as ml 3.5
 DEFAULT_ALWAYS_ALLOW_REVIEW = False
@@ -98,7 +98,7 @@ ALWAYS_ALLOW_REVIEW_STORAGE_KEY = "always_allow_review"
 
 
 def get_always_allow_review() -> bool:
-    """Whether a walk not complete may be reviewed and exported, read at each check: DEFAULT_ALWAYS_ALLOW_REVIEW until
+    """Whether a walk not complete may be reviewed and submitted, read at each check: DEFAULT_ALWAYS_ALLOW_REVIEW until
     the settings dialog sets it."""
     return app.storage.general.get(ALWAYS_ALLOW_REVIEW_STORAGE_KEY, DEFAULT_ALWAYS_ALLOW_REVIEW)
 

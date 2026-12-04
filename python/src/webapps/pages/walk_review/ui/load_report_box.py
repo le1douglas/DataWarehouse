@@ -1,4 +1,4 @@
-"""The load report box of the review page: above the grid, what the load of the export ended with."""
+"""The load report box of the review page: above the grid, what the load of the submission ended with."""
 
 from nicegui import ui
 

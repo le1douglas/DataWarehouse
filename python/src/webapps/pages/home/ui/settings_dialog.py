@@ -11,7 +11,7 @@ class SettingsDialog(ui.dialog):
 
     - every field read only: the settings are changed in settings.py
     - but the pen: set here (settings.get_pen), used by the next walk page opened
-    - and always allow review: set here (settings.get_always_allow_review), read at each check of Review and Export
+    - and always allow review: set here (settings.get_always_allow_review), read at each check of Review and Submit
     - opened by the page, such as from the gear of the status bar. OK, Escape or a click outside closes it
     """
 
@@ -28,11 +28,11 @@ class SettingsDialog(ui.dialog):
 
 
 def _show_shared_settings() -> None:
-    """The timezone, the folders of the export, in both formats, the pen and always allow review."""
+    """The timezone, the folders of the submission, in both formats, the pen and always allow review."""
     ui.input("Timezone", value=settings.TIMEZONE.key).props("readonly").classes("w-full")
-    ui.input("Export folder", value=str(settings.EXPORT_DIR)).props("readonly").classes("w-full")
-    # temporary: the same export in the old format, as long as the review writes it
-    ui.input("Old export folder", value=str(settings.OLD_EXPORT_DIR)).props("readonly").classes("w-full")
+    ui.input("Submission folder", value=str(settings.SUBMIT_DIR)).props("readonly").classes("w-full")
+    # temporary: the same submission in the old format, as long as the review writes it
+    ui.input("Old submission folder", value=str(settings.OLD_SUBMIT_DIR)).props("readonly").classes("w-full")
     ui.select(settings.PENS, label="Pen", value=settings.get_pen(), on_change=_set_pen).classes("w-full")
     ui.switch("Always allow review", value=settings.get_always_allow_review(), on_change=_set_always_allow_review)
 
@@ -46,10 +46,10 @@ def _set_always_allow_review(event: events.ValueChangeEventArguments) -> None:
 
 
 def _show_walk_settings(name: str, walk_settings: settings.WalkSettings) -> None:
-    """The walk under its name: its rooms, benches and spots, its csv, and the name of its export."""
+    """The walk under its name: its rooms, benches and spots, its csv, and the name of its submission."""
     ui.label(f"{name.capitalize()} walk").classes("font-bold")
     ui.textarea("Rooms", value=", ".join(walk_settings.rooms)).props("readonly autogrow").classes("w-full")
     ui.input("Benches", value=", ".join(walk_settings.benches)).props("readonly").classes("w-full")
     ui.textarea("Spots", value=", ".join(walk_settings.spots)).props("readonly autogrow").classes("w-full")
     ui.input("Csv", value=str(settings.get_work_in_progress_csv_path(name))).props("readonly").classes("w-full")
-    ui.input("Export name", value=f"<yyyy-mm-dd>-{name}.csv").props("readonly").classes("w-full")
+    ui.input("Submission name", value=f"<yyyy-mm-dd>-{name}.csv").props("readonly").classes("w-full")

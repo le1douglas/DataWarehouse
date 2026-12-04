@@ -24,6 +24,7 @@ from webapps.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from webapps.core.pens.mock_pen import MockPen
 from webapps.core.pens.one_pen import OnePen
 from webapps.core.pens.pen import Pen
+from webapps.core.walk.submission import get_running_submission
 from webapps.core.walk.walk import Walk
 from webapps.pages.walk.ui.connect_dialog import ConnectDialog
 from webapps.pages.walk.ui.journal_entry_card import JournalEntryCard, format_bench_spot_label
@@ -38,9 +39,14 @@ from webapps.ui.status_bar import StatusBar
 
 @ui.page("/walk/{name}")
 def draw_walk_page(name: str) -> None:
-    """The walk of the name, such as morning. Another name goes back to the home page."""
+    """The walk of the name, such as morning. Another name goes back to the home page, a walk whose submission
+    loads to its review page."""
     if name not in WALKS:
         ui.navigate.to("/")
+        return
+    # its review page shows the load until it ends: the csv is not changed while it is loaded
+    if get_running_submission(name) is not None:
+        ui.navigate.to(f"/walk/{name}/review")
         return
     ui.page_title(f"{name.capitalize()} walk")
     review_url = f"/walk/{name}/review"
@@ -173,9 +179,9 @@ def draw_walk_page(name: str) -> None:
     with status_bar.center:
         room_selector = RoomSelector(walk.open_room, has_room=walk.has_room, on_move=move_room)
     with status_bar.right:
-        review_button = ui.button("Review", icon="table_view", on_click=lambda: ui.navigate.to(review_url)).props(
-            "flat"
-        )
+        review_button = ui.button(
+            "Review and submit", icon="table_view", on_click=lambda: ui.navigate.to(review_url)
+        ).props("flat")
         review_button.set_enabled(walk.is_review_allowed())
         # why it is disabled, shown only then
         with review_button:

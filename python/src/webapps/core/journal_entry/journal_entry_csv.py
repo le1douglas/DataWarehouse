@@ -39,7 +39,7 @@ NOT_AVAILABLE = "n.a"
 class JournalEntryCsv:
     """The csv at path: one row per journal entry confirmed, at most one per absolute position.
 
-    It holds one walk, one csv for each: emptied once the review page has exported it. Made with its header when
+    It holds one walk, one csv for each: emptied once the review page has submitted it. Made with its header when
     missing. Only this app works on it, one visitor at a time, so nothing guards against another program or writer.
     A few rows on a local disk, so it is read and written in the event loop.
     - the walk page writes it whole, from its list. the review page sets values in place
@@ -86,7 +86,7 @@ class JournalEntryCsv:
         self._create()
         return self.path.read_text()
 
-    def export(self, target: Path) -> None:
+    def copy_to(self, target: Path) -> None:
         """Copies the csv to target as it is, overwriting a file there. Makes the folder of target when missing."""
         self._create()
         target.parent.mkdir(parents=True, exist_ok=True)
