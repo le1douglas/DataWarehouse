@@ -30,6 +30,7 @@ from webapps.pages.walk.ui.journal_entry_card import JournalEntryCard, format_be
 from webapps.pages.walk.ui.pen_link import link_mock_pen, link_one_pen
 from webapps.pages.walk.ui.room_panels import RoomPanels
 from webapps.pages.walk.ui.room_selector import RoomSelector
+from webapps.pages.walk.ui.walk_complete_dialog import WalkCompleteDialog
 from webapps.settings import WALKS, get_pen, get_work_in_progress_csv_path
 from webapps.ui.confirm_dialog import ConfirmDialog
 from webapps.ui.status_bar import StatusBar
@@ -42,6 +43,7 @@ def draw_walk_page(name: str) -> None:
         ui.navigate.to("/")
         return
     ui.page_title(f"{name.capitalize()} walk")
+    review_url = f"/walk/{name}/review"
 
     # the screen's height, so the cards can fill what the status bar leaves. more scrolls in the room panels
     ui.query(".nicegui-content").classes("h-screen")
@@ -99,6 +101,7 @@ def draw_walk_page(name: str) -> None:
         if walk.is_confirm_allowed():
             walk.confirm(pen.name)
             show_room()
+            show_if_complete()
 
     def skip() -> None:
         # Skip and S both come here
@@ -107,6 +110,7 @@ def draw_walk_page(name: str) -> None:
         if walk.get_selected_entry() is not None:
             walk.skip()
             show_room()
+            show_if_complete()
 
     async def ask_delete(position: AbsolutePosition) -> None:
         label = format_bench_spot_label(position)
@@ -121,6 +125,12 @@ def draw_walk_page(name: str) -> None:
         room_selector.set_room(walk.open_room)
         room_panels.show(walk.get_room_index())
         review_button.set_enabled(walk.is_review_allowed())
+
+    def show_if_complete() -> None:
+        """The walk complete dialog, after the confirm or skip of the last entry: only an unconfirmed entry is
+        confirmed or skipped, so a walk complete after one has just been completed."""
+        if walk.is_complete():
+            walk_complete_dialog.open()
 
     def notify_error(message: str) -> None:
         ui.notify(message, type="negative")
@@ -163,13 +173,19 @@ def draw_walk_page(name: str) -> None:
     with status_bar.center:
         room_selector = RoomSelector(walk.open_room, has_room=walk.has_room, on_move=move_room)
     with status_bar.right:
-        review_button = ui.button(
-            "Review", icon="table_view", on_click=lambda: ui.navigate.to(f"/walk/{name}/review")
-        ).props("flat")
+        review_button = ui.button("Review", icon="table_view", on_click=lambda: ui.navigate.to(review_url)).props(
+            "flat"
+        )
         review_button.set_enabled(walk.is_review_allowed())
+        # why it is disabled, shown only then
+        with review_button:
+            ui.tooltip("All measurements must be taken before reviewing").bind_visibility_from(
+                review_button, "enabled", backward=lambda enabled: not enabled
+            )
 
-    # one dialog for the page: a delete
+    # the dialogs of the page: a delete, and the walk complete
     confirm_dialog = ConfirmDialog()
+    walk_complete_dialog = WalkCompleteDialog(review_url)
 
     # the keys outside the fields. in the ml the card passes them on, in the remarks none (JournalEntryCard)
     ui.keyboard(on_key=press_by_key)
