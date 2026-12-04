@@ -245,8 +245,52 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # the dev container: every tool of the images at the same versions, plus the dev tools and Claude Code
+  # - dev only: started by .devcontainer/dev under the dev profile, never by up. in this file so it shares the anchors
+  dev:
+    build:
+      context: .. # the repo root. Dockerfile.dockerignore keeps only what the stages need
+      dockerfile: docker/pipeline/Dockerfile
+      target: dev
+    image: dev:dev
+    # the services' mounts, so a load, a build or a reading behaves the same here
+    volumes:
+      - ..:/usr/app
+      - dbt-state:/dbt-state
+      # the user files whole, writable: a file placed by hand, an export of the webapps
+      - type: bind
+        source: ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}
+        target: *user_files_mount
+      - type: volume
+        source: work-in-progress
+        target: *work_in_progress_mount
+      # Claude Code's login, settings and memory: they survive a rebuild, and are lost only with the volume
+      - claude-config:/claude-config
+    # the services' env vars, so airflow, dbt and the webapps behave the same here
+    environment:
+      <<: [*airflow_env, *dbt_env]
+      USER_FILES_MOUNT: *user_files_mount
+      WORK_IN_PROGRESS_MOUNT: *work_in_progress_mount
+      # the webapps'
+      RELEASE: ${RELEASE}
+      AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2
+      WATCHFILES_FORCE_POLLING: "true"
+      # psql: a bare "psql" reaches the warehouse. PGPASSWORD is x-airflow-env's
+      PGHOST: *postgres_host
+      PGPORT: *postgres_port
+      PGDATABASE: *postgres_db
+      PGUSER: *postgres_user
+      # everything of Claude Code's, its .claude.json too
+      CLAUDE_CONFIG_DIR: /claude-config
+    depends_on:
+      postgres:
+        condition: service_started
+    profiles: ["dev"] # not started by up
+
 volumes:
   pgdata:
   work-in-progress:
   airflow-logs:
   dbt-state:
+  # the dev container's
+  claude-config:

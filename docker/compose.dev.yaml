@@ -33,66 +33,7 @@ services:
     volumes:
       - ..:/usr/app
 
-  # the dev container: every tool of the three images at the same versions, plus the dev tools and Claude Code
-  # - started by .devcontainer/dev, not by up
+  # the dev container (compose.yaml), with dev's dbt packages
   dev:
-    build:
-      context: .. # the repo root. Dockerfile.dockerignore keeps only what the stages need
-      dockerfile: docker/pipeline/Dockerfile
-      target: dev
-    image: dev:dev
-    # the services' mounts, so a load, a build or a reading behaves the same here
-    volumes:
-      - ..:/usr/app
-      - dbt-state:/dbt-state
-      # the paths of the x-*-mount anchors in compose.yaml
-      # - the user files whole, writable: a file placed by hand, an export of the webapps
-      - ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}:/user_files
-      - work-in-progress:/work_in_progress
-      # Claude Code's login, settings and memory: they survive a rebuild, and are lost only with the volume
-      - claude-config:/claude-config
-    # the services' env vars, copied: a yaml anchor cannot reach across files
     environment:
       <<: *dbt_packages_env
-      TZ: Europe/Amsterdam # x-timezone in compose.yaml
-      # airflow (x-airflow-env)
-      AIRFLOW__CORE__DEFAULT_TIMEZONE: Europe/Amsterdam
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      AIRFLOW__CORE__DAGS_FOLDER: /usr/app/airflow/dags
-      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}@postgres:5432/airflow
-      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?set AIRFLOW_JWT_SECRET in the env file}
-      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
-      # dbt
-      DBT_HOST: postgres
-      DBT_PORT: "5432"
-      DBT_DBNAME: ${POSTGRES_DB}
-      DBT_USER: ${POSTGRES_USER}
-      DBT_ENV_SECRET_PASSWORD: ${POSTGRES_PASSWORD}
-      # dbt's folders (x-dbt-env)
-      DBT_STATE_DIR: /dbt-state/${RELEASE}
-      DBT_TARGET_PATH: /dbt-state/${RELEASE}/interactive/target
-      DBT_LOG_PATH: /dbt-state/${RELEASE}/interactive/logs
-      DBT_METADATA_EXPORT_DIR: /dbt-state/metadata-export
-      # the mounts (x-*-mount in compose.yaml)
-      USER_FILES_MOUNT: /user_files
-      WORK_IN_PROGRESS_MOUNT: /work_in_progress
-      # webapps
-      RELEASE: ${RELEASE}
-      AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2
-      WATCHFILES_FORCE_POLLING: "true"
-      # psql: a bare "psql" reaches the warehouse
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGHOST: postgres
-      PGPORT: "5432"
-      PGDATABASE: ${POSTGRES_DB}
-      PGUSER: ${POSTGRES_USER}
-      # everything of Claude Code's, its .claude.json too
-      CLAUDE_CONFIG_DIR: /claude-config
-    depends_on:
-      - postgres
-    profiles: ["dev"] # not started by up
-
-volumes:
-  claude-config:

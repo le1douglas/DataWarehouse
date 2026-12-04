@@ -2,7 +2,7 @@
 // open with "Dev Containers: Reopen in Container"
 {
   "name": "dev",
-  // relative to this file. compose.dev.yaml sets the project name, the mounts and the env vars
+  // relative to this file. compose.yaml holds the service, compose.dev.yaml sets the project name and dev's dbt packages
   "dockerComposeFile": ["../../docker/compose.yaml", "../../docker/compose.dev.yaml"],
   "service": "dev",
   // only this service, and postgres through depends_on
