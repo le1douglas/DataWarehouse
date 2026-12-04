@@ -33,8 +33,9 @@ x-airflow-env: &airflow_env
   AIRFLOW__CORE__DAGS_FOLDER: /usr/app/airflow/dags
   # where a running task reports its state
   AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
-  # the password is PGPASSWORD, not in the connection string, where an @ or / would break it
-  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}@postgres:5432/airflow
+  # - psycopg 3, as the dags: airflow's default driver since 3.4
+  # - the password is PGPASSWORD, not in the connection string, where an @ or / would break it
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://${POSTGRES_USER}@postgres:5432/airflow
   PGPASSWORD: *postgres_password
   # the same in every component, or a task cannot report back. left empty, each component makes up its own
   AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?set AIRFLOW_JWT_SECRET in the env file}
