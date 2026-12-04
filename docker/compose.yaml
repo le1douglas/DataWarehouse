@@ -170,6 +170,13 @@ services:
   airflow-dag-processor:
     <<: *airflow
     command: ["dag-processor"]
+    # airflow's own check: this container's job beats in airflow's database. $$ leaves HOSTNAME to the shell
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type DagProcessorJob --hostname \"$${HOSTNAME}\""]
+      interval: 30s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
 
   # runs every task itself (LocalExecutor), so it is the only component that needs the user files
   airflow-scheduler:
@@ -192,6 +199,13 @@ services:
         condition: service_completed_successfully
       airflow-api-server:
         condition: service_started
+    # airflow's own check, as the dag-processor's
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$${HOSTNAME}\""]
+      interval: 30s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
 
   # the NiceGUI pages of the warehouse
   webapps:
@@ -225,10 +239,15 @@ services:
       - "${NICEGUI_PORT:?set NICEGUI_PORT in the env file}:8080"
     # airflow first: the app reads the bronze columns from it as it starts, and stops when it gets none
     # (python/src/webapps/core/warehouse/bronze_columns.py)
+    # - the api server takes the run, the dag-processor reads get_bronze_columns, the scheduler runs it
     depends_on:
       postgres:
         condition: service_started
       airflow-api-server:
+        condition: service_healthy
+      airflow-dag-processor:
+        condition: service_healthy
+      airflow-scheduler:
         condition: service_healthy
     restart: unless-stopped
 
