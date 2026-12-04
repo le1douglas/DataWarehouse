@@ -61,12 +61,17 @@ def draw_walk_review_page(name: str) -> None:
         - published: the Submission has emptied the csv, so the grid is emptied too, and Submit asked again
         - anything else: the grid stays, its failures highlighted, to be fixed and submitted again
         - no report: the box says why, the grid stays as it is
+        - the page closed while it waited, such as before a refresh: nothing drawn, the page opened since shows it
         """
         load_dialog.show(submission.target.name)
         try:
             outcome = await submission.wait_for_load()
         finally:
-            load_dialog.close()
+            # its elements are deleted with the page: changing one warns, as the page is gone
+            if not load_dialog.is_deleted:
+                load_dialog.close()
+        if load_dialog.is_deleted:
+            return
         if not outcome.is_reported:
             report_box.show_problem(outcome.headline)
             return
