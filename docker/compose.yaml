@@ -105,6 +105,33 @@ services:
       retries: 12
     restart: unless-stopped
 
+  # what the others need in the database before they start, on every up: runs once postgres answers, then exits
+  # - safe to run again: each statement leaves what exists as it is
+  # - the airflow database, created only when missing. create database cannot run in a transaction, so \gexec runs
+  #   it from a select
+  # - the bronze and control ddl, if not exists throughout, so bronze exists before the webapps read its columns
+  # - the postgres image's psql: the pipeline image has none
+  postgres-init:
+    image: postgres:18
+    environment:
+      PGHOST: *postgres_host
+      PGPORT: *postgres_port
+      PGDATABASE: *postgres_db
+      PGUSER: *postgres_user
+      PGPASSWORD: *postgres_password
+    volumes:
+      - ../postgres/01_create_schemas_and_tables.sql:/ddl/01_create_schemas_and_tables.sql:ro
+    entrypoint: ["bash", "-c"]
+    command:
+      - >-
+        echo "select 'create database airflow' where not exists (select from pg_database where datname = 'airflow') \gexec"
+        | psql -d postgres -v ON_ERROR_STOP=1
+        && psql -v ON_ERROR_STOP=1 -f /ddl/01_create_schemas_and_tables.sql
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   # airflow: one image, one container per component. airflow-init prepares the others and exits
   airflow-init:
     <<: *airflow
@@ -119,9 +146,10 @@ services:
         airflow db migrate
         && airflow pools set publish 1 "one dbt task of the dags at a time"
         && { [ -z "$$DBT_PACKAGES_INSTALL_PATH" ] || dbt deps; }
+    # after postgres-init: the airflow database exists
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
     restart: "no"
 
   # the web page, the rest api, and the api the tasks report to
