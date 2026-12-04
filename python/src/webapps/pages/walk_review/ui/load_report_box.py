@@ -2,7 +2,7 @@
 
 from nicegui import ui
 
-from webapps.state.warehouse.failures_feedback_load import FailuresFeedbackLoad
+from webapps.core.warehouse.failures_feedback_load import FailuresFeedbackLoad
 
 # each status of a failure of the file: its icon and its color
 _STATUS_ICONS = {

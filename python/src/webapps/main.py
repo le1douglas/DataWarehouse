@@ -17,7 +17,7 @@ from webapps.pages.walk_review import walk_review_page  # noqa: F401
 if __name__ in {"__main__", "__mp_main__"}:
     # - show=False: there is no browser in the container to open
     # - the reload polls python/src only, not the whole repo (the working directory), so a save comes through at once
-    # - *.js too: state/pens/one_pen.js is read when its module is imported
+    # - *.js too: pages/walk/ui/one_pen.js is read when its module is imported
     # - *.vue: pages/walk_review/ui/failure_tooltip.vue
     ui.run(
         title="Web apps",

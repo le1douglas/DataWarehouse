@@ -3,14 +3,15 @@ load of its export highlighted."""
 
 from nicegui import events, ui
 
-from webapps.pages.walk_review.ui.failure_tooltip import FailureTooltip
-from webapps.state.journal_entry.journal_entry_csv import (
+from webapps.core.journal_entry.journal_entry_csv import (
     CSV_COLUMNS,
     EDITABLE_COLUMNS,
     JournalEntryCsv,
     get_row_absolute_position,
 )
-from webapps.state.warehouse.failures_feedback_row import FailuresFeedbackRow
+from webapps.core.warehouse.failures_feedback_cell import read_failures_feedback_cells, read_whole_row_statuses
+from webapps.core.warehouse.failures_feedback_row import FailuresFeedbackRow
+from webapps.pages.walk_review.ui.failure_tooltip import FailureTooltip
 
 # the Quasar classes of a failure, by its status: a cell's stronger than a whole row's
 _CELL_CLASSES = {"fail": "bg-red-3", "warn": "bg-orange-2"}
@@ -76,37 +77,33 @@ class ReviewGrid(ui.aggrid):
     def show_failures(self, failures: list[FailuresFeedbackRow]) -> None:
         """Highlights the failures of the load of the export, the ones before gone, the grid drawn again from the csv.
 
+        - which cell and which row shows which failures, in which status: FailuresFeedbackCell's
         - the export is the csv copied: a failure's load_record_number is its row in the csv, 1 for the first
-        - a cell or a row with several: fail wins over warn, the first given wins otherwise, every failure in its
-          tooltip, fail first. a whole row's failures are in every cell's tooltip
-        - a tooltip's key: the places of its failures in the sorted list, so cells with the same failures share one
+        - cells with the same failures share one tooltip: its key, their place among the tooltips
         - drawn again from the csv, not from rowData: the grid's rowData is the csv as the page was drawn, without
           the edits since
         """
         rows = self._journal.read_rows()
-        cell_classes: dict[str, dict[str, str]] = {}
-        row_classes: dict[str, str] = {}
-        cell_failures: dict[str, dict[str, list[int]]] = {}
-        # fail first, so a cell's or a row's first class is a fail's when it has one
-        failures = sorted(failures, key=lambda failure: failure.status != "fail")
-        for place, failure in enumerate(failures):
-            row_id = _get_row_id(rows[failure.load_record_number - 1])
-            if failure.is_whole_row():
-                columns = CSV_COLUMNS
-                row_classes.setdefault(row_id, _ROW_CLASSES[failure.status])
-            else:
-                columns = failure.get_cells()
-                for column in columns:
-                    cell_classes.setdefault(row_id, {}).setdefault(column, _CELL_CLASSES[failure.status])
-            for column in columns:
-                cell_failures.setdefault(row_id, {}).setdefault(column, []).append(place)
-        tooltip_keys = {
-            row_id: {column: "-".join(map(str, places)) for column, places in row_failures.items()}
-            for row_id, row_failures in cell_failures.items()
+
+        def get_row_id(load_record_number: int) -> str:
+            return _get_row_id(rows[load_record_number - 1])
+
+        row_classes = {
+            get_row_id(number): _ROW_CLASSES[status] for number, status in read_whole_row_statuses(failures).items()
         }
+        cell_classes: dict[str, dict[str, str]] = {}
+        tooltip_keys: dict[str, dict[str, str]] = {}
+        tooltips: list[list[FailuresFeedbackRow]] = []
+        for cell in read_failures_feedback_cells(failures, CSV_COLUMNS):
+            row_id = get_row_id(cell.load_record_number)
+            if cell.status is not None:
+                cell_classes.setdefault(row_id, {})[cell.column] = _CELL_CLASSES[cell.status]
+            if cell.failures not in tooltips:
+                tooltips.append(cell.failures)
+            tooltip_keys.setdefault(row_id, {})[cell.column] = str(tooltips.index(cell.failures))
         self._tooltip.clear_contents()
-        for key in {key for row_keys in tooltip_keys.values() for key in row_keys.values()}:
-            self._tooltip.add_failures(key, [failures[int(place)] for place in key.split("-")])
+        for key, tooltip_failures in enumerate(tooltips):
+            self._tooltip.add_failures(str(key), tooltip_failures)
         self.options["rowData"] = rows
         self.options["context"] = _make_context(cell_classes, row_classes, tooltip_keys)
         self.update()

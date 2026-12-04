@@ -11,8 +11,8 @@ from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 
+from webapps.core.journal_entry.journal_entry import METRICS, AbsolutePosition, JournalEntry
 from webapps.settings import TIMEZONE
-from webapps.state.journal_entry.journal_entry import METRICS, AbsolutePosition, JournalEntry
 
 # the columns of dw_bronze.brnz_journal_entries (postgres/01_create_schemas_and_tables.sql)
 CSV_COLUMNS = (

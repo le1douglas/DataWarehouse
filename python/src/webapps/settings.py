@@ -1,9 +1,12 @@
-"""What differs per site and setup, not with the code: changed here, without touching any logic."""
+"""What differs per site and setup, not with the code: changed here, without touching any logic. But the pen, set in
+the settings dialog of the home page (get_pen)."""
 
 import os
 from dataclasses import dataclass
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+from nicegui import app
 
 
 @dataclass(frozen=True)
@@ -59,8 +62,28 @@ USER_FILES_MOUNT = Path(os.environ["USER_FILES_MOUNT"])
 # files, which the loads read. made when missing
 EXPORT_DIR = USER_FILES_MOUNT / "webapps" / "journal_entries"
 # temporary: the folder the same export writes the walk to in the old format
-# (state/journal_entry/to_old_journal_entries.py)
+# (core/journal_entry/to_old_journal_entries.py)
 # - next to EXPORT_DIR, in the same user files (USER_FILES_DIR in the env file): dev and prod each have their own
 OLD_EXPORT_DIR = USER_FILES_MOUNT / "webapps" / "old_journal_entries"
-# Airflow's REST API, which the review page starts a load through (state/warehouse/load_dataset.py)
+# Airflow's REST API, which the review page starts a load through (core/warehouse/load_dataset.py)
 AIRFLOW_API_URL = os.environ["AIRFLOW_API_URL"]
+
+
+
+
+
+# every pen the walk page can use (core/pens), by the value the setting stores → its name in the settings dialog
+PENS = {"one_pen": "OnePen", "mock_pen": "Mock pen"}
+# the pen until the settings dialog sets one
+DEFAULT_PEN = "one_pen"
+# the key of the pen in app.storage.general: one value for every browser, kept across restarts
+PEN_STORAGE_KEY = "pen"
+
+
+def get_pen() -> str:
+    """The pen the walk page uses, a key of PENS, read as it opens: DEFAULT_PEN until the settings dialog sets one."""
+    return app.storage.general.get(PEN_STORAGE_KEY, DEFAULT_PEN)
+
+
+def set_pen(pen: str) -> None:
+    app.storage.general[PEN_STORAGE_KEY] = pen

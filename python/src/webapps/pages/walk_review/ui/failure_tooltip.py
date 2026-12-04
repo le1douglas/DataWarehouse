@@ -20,8 +20,8 @@ from typing import Any
 
 from nicegui import ui
 
-from webapps.state.warehouse.failures_feedback_field import FailuresFeedbackField
-from webapps.state.warehouse.failures_feedback_row import FailuresFeedbackRow
+from webapps.core.warehouse.failures_feedback_field import FailuresFeedbackField
+from webapps.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 
 # the lines of a grid: under its names, and between two file columns. the text's own color, faded, so they show
 # on the tooltip's background in light and dark mode

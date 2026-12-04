@@ -1,8 +1,10 @@
 """The connect dialog of the drip and drain page: over the page whenever no pen is connected."""
 
+from collections.abc import Callable
+
 from nicegui import ui
 
-from webapps.state.pens.pen import Pen
+from webapps.core.pens.pen import Pen
 
 
 class ConnectDialog(ui.dialog):
@@ -11,10 +13,10 @@ class ConnectDialog(ui.dialog):
     - persistent: Escape and a click outside do not close it, only a pen that connects
     - Back, to the home page: another walk can be chosen without a pen
     - Connect pen, or a spinner while the pen is connecting: from the click, with Chrome's chooser open
-    - the pen makes the button connect it (attach_connect), as Chrome opens its chooser only from a click
+    - attach_connect makes the button connect the pen (pen_link.py), as Chrome opens its chooser only from a click
     """
 
-    def __init__(self, pen: Pen) -> None:
+    def __init__(self, pen: Pen, attach_connect: Callable[[ui.button], None]) -> None:
         super().__init__()
         self.props("persistent")
         self.bind_value_from(pen, "connected", backward=lambda connected: not connected)
@@ -27,4 +29,4 @@ class ConnectDialog(ui.dialog):
                 ui.label("Connecting...")
             connecting.bind_visibility_from(pen, "connecting")
             ui.button("Back", icon="arrow_back", on_click=lambda: ui.navigate.to("/")).props("flat")
-        pen.attach_connect(connect)
+        attach_connect(connect)

@@ -1,5 +1,5 @@
 // the OnePen over Web Bluetooth, in the browser: Chrome's own device chooser, and the bytes of every notification
-// sent on to Python (one_pen.py), which decodes them. the protocol is described there
+// sent on to Python (pen_link.py), where core/pens/one_pen.py decodes them. the protocol is described there
 // - Chrome opens the chooser only from a click, so the buttons run connectOnePen and disconnectOnePen in the
 //   browser itself
 // - only on a secure page: http://localhost, or https

@@ -1,16 +1,15 @@
-"""The settings dialog of the home page: every setting of settings.py, read only, and the mock pen."""
+"""The settings dialog of the home page: every setting of settings.py, read only, and the pen."""
 
-from nicegui import app, events, ui
+from nicegui import events, ui
 
 from webapps import settings
-from webapps.state.pens.mock_pen import STORAGE_KEY, is_mock_pen_on
 
 
 class SettingsDialog(ui.dialog):
     """Every setting of settings.py as the app read it when it started: what every walk shares, then each walk.
 
     - every field read only: the settings are changed in settings.py
-    - but the mock pen: set here, kept in app.storage.general, used by the next walk page opened
+    - but the pen: set here (settings.get_pen), used by the next walk page opened
     - opened by the page, such as from the gear of the status bar. OK, Escape or a click outside closes it
     """
 
@@ -27,19 +26,16 @@ class SettingsDialog(ui.dialog):
 
 
 def _show_shared_settings() -> None:
-    """The timezone, the folders of the export, in both formats, and the mock pen."""
+    """The timezone, the folders of the export, in both formats, and the pen."""
     ui.input("Timezone", value=settings.TIMEZONE.key).props("readonly").classes("w-full")
     ui.input("Export folder", value=str(settings.EXPORT_DIR)).props("readonly").classes("w-full")
     # temporary: the same export in the old format, as long as the review writes it
     ui.input("Old export folder", value=str(settings.OLD_EXPORT_DIR)).props("readonly").classes("w-full")
-    # temporary: as long as the mock pen exists
-    ui.select(
-        {False: "False", True: "True"}, label="Mock pen", value=is_mock_pen_on(), on_change=_set_mock_pen
-    ).classes("w-full")
+    ui.select(settings.PENS, label="Pen", value=settings.get_pen(), on_change=_set_pen).classes("w-full")
 
 
-def _set_mock_pen(event: events.ValueChangeEventArguments) -> None:
-    app.storage.general[STORAGE_KEY] = event.value
+def _set_pen(event: events.ValueChangeEventArguments) -> None:
+    settings.set_pen(event.value)
 
 
 def _show_walk_settings(name: str, walk_settings: settings.WalkSettings) -> None:

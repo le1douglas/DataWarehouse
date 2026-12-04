@@ -8,27 +8,29 @@ The walk page is used only with a pen connected: without one, a dialog that cann
 Connect pen, and goes once a pen connects. The page under it stays as it is: what is typed, and the live
 values last received, until the pen that connects sends its own.
 
-The walk page draws and asks; the walk (state/walk/walk.py) decides: which room is open, which entry is selected,
+The walk page draws and asks; the walk (core/walk/walk.py) decides: which room is open, which entry is selected,
 when a confirm is allowed, and every read and write of the csv. Each card (ui/journal_entry_card.py) is drawn
 again after a selection, a confirm, a delete, and a move to another room (ui/room_selector.py).
 
 The page knows nothing of the pen's bytes: the pen, a OnePen connected by the browser over Web Bluetooth
-(state/pens/one_pen.py), gives it decoded values through callbacks.
+(core/pens/one_pen.py), gives it decoded values through callbacks. What the browser says of it reaches it through
+the page (ui/pen_link.py).
 """
 
 from nicegui import events, ui
 
+from webapps.core.journal_entry.journal_entry import AbsolutePosition
+from webapps.core.journal_entry.journal_entry_csv import JournalEntryCsv
+from webapps.core.pens.mock_pen import MockPen
+from webapps.core.pens.one_pen import OnePen
+from webapps.core.pens.pen import Pen
+from webapps.core.walk.walk import Walk
 from webapps.pages.walk.ui.connect_dialog import ConnectDialog
 from webapps.pages.walk.ui.journal_entry_card import JournalEntryCard, format_bench_spot_label
+from webapps.pages.walk.ui.pen_link import link_mock_pen, link_one_pen
 from webapps.pages.walk.ui.room_panels import RoomPanels
 from webapps.pages.walk.ui.room_selector import RoomSelector
-from webapps.settings import WALKS, get_work_in_progress_csv_path
-from webapps.state.journal_entry.journal_entry import AbsolutePosition
-from webapps.state.journal_entry.journal_entry_csv import JournalEntryCsv
-from webapps.state.pens.mock_pen import MockPen, is_mock_pen_on
-from webapps.state.pens.one_pen import OnePen
-from webapps.state.pens.pen import Pen
-from webapps.state.walk.walk import Walk
+from webapps.settings import WALKS, get_pen, get_work_in_progress_csv_path
 from webapps.ui.confirm_dialog import ConfirmDialog
 from webapps.ui.status_bar import StatusBar
 
@@ -143,10 +145,16 @@ def draw_walk_page(name: str) -> None:
                     card.scroll_into_view()
 
     # the values go to the selected entry
-    # temporary: the mock pen, when the settings dialog asks for it. read as the page opens
-    pen: Pen = (MockPen if is_mock_pen_on() else OnePen)(on_live=walk.receive_live_value, on_error=notify_error)
+    # the pen the settings dialog sets, read as the page opens
+    pen: Pen
+    if get_pen() == "mock_pen":
+        pen = MockPen(on_live=walk.receive_live_value, on_error=notify_error)
+        attach_connect = link_mock_pen(pen)
+    else:
+        pen = OnePen(on_live=walk.receive_live_value, on_error=notify_error)
+        attach_connect = link_one_pen(pen)
 
-    ConnectDialog(pen)
+    ConnectDialog(pen, attach_connect)
 
     status_bar = StatusBar()
     with status_bar.left:
