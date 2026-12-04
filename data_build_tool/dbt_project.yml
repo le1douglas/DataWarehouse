@@ -33,7 +33,8 @@ test-paths: ["tests"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
 
-# dev installs the packages in the dbt-state volume (docker/compose.dev.yaml), prod next to this file, in the image
+# the image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/pipeline/Dockerfile). dev still installs its own in
+# the dbt-state volume (docker/compose.dev.yaml)
 packages-install-path: "{{ env_var('DBT_PACKAGES_INSTALL_PATH', 'dbt_packages') }}"
 
 # the interactive target and dev's packages, never another role's folder

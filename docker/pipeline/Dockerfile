@@ -6,8 +6,9 @@
 #   - the requirements file is a bind mount: read by the install, never in a layer
 # - venv-<name>-pytest: pytest on top of a venv whose code it tests. dev only
 # - venv-dbt-sqlfluff: sqlfluff on top of the dbt venv. dev only
-# - runtime: the airflow and dbt venvs plus the projects and the dbt packages. prod runs it, dev mounts the repo on top
-# - dev: every venv, the dev tools, git and psql. the dev container only
+# - dbt-packages: the dbt packages, from packages.yml and package-lock.yml only
+# - runtime: the airflow and dbt venvs and the dbt packages, plus the projects. prod runs it, dev mounts the repo on top
+# - dev: every venv, the dbt packages, the dev tools, git and psql. the dev container only
 
 # the same base as the other images
 FROM python:3.14-slim AS base
@@ -17,6 +18,7 @@ ENV PATH=/opt/venvs/airflow/bin:/opt/venvs/dbt/bin:$PATH \
     AIRFLOW_HOME=/opt/airflow \
     DBT_PROJECT_DIR=/usr/app/data_build_tool \
     DBT_PROFILES_DIR=/usr/app/data_build_tool \
+    DBT_PACKAGES_INSTALL_PATH=/opt/dbt-packages \
     PYTHONUNBUFFERED=1
 
 # one venv each: airflow's constraints would otherwise force their versions on dbt
@@ -64,10 +66,23 @@ RUN --mount=type=bind,source=docker/pipeline/requirements-sqlfluff.txt,target=/t
     --mount=type=cache,target=/root/.cache/pip \
     /opt/venvs/dbt/bin/pip install -r /tmp/requirements.txt -c /tmp/constraints.txt
 
+# the dbt packages, at DBT_PACKAGES_INSTALL_PATH: from packages.yml and package-lock.yml only, so a change to the
+# project does not download them again
+# - a stub project file: its name, and the install path, which dbt reads from the project file only
+# - --project-dir: DBT_PROJECT_DIR (base) names the real project
+FROM venv-dbt AS dbt-packages
+WORKDIR /tmp/dbt-packages
+RUN --mount=type=bind,source=data_build_tool/packages.yml,target=/tmp/dbt-packages/packages.yml \
+    --mount=type=bind,source=data_build_tool/package-lock.yml,target=/tmp/dbt-packages/package-lock.yml \
+    printf 'name: data_build_tool\nversion: "1.0.0"\nprofile: data_build_tool\npackages-install-path: %s\n' \
+        "$DBT_PACKAGES_INSTALL_PATH" > dbt_project.yml \
+    && dbt deps --project-dir /tmp/dbt-packages
+
 FROM base AS runtime
 
 COPY --from=venv-airflow /opt/venvs/airflow /opt/venvs/airflow
 COPY --from=venv-dbt /opt/venvs/dbt /opt/venvs/dbt
+COPY --from=dbt-packages /opt/dbt-packages /opt/dbt-packages
 
 # at the paths the repo is mounted at in dev, so the mount hides them
 COPY data_build_tool/ /usr/app/data_build_tool/
@@ -75,8 +90,7 @@ COPY airflow/ /usr/app/airflow/
 
 # - dbt parse checks the project, so a release that does not parse never becomes an image. it connects to nothing,
 #   but the profile needs every env var: placeholders, for this command only
-RUN dbt deps \
-    && DBT_HOST=build DBT_PORT=0 DBT_DBNAME=build DBT_USER=build DBT_ENV_SECRET_PASSWORD=build TZ=Europe/Amsterdam \
+RUN DBT_HOST=build DBT_PORT=0 DBT_DBNAME=build DBT_USER=build DBT_ENV_SECRET_PASSWORD=build TZ=Europe/Amsterdam \
         dbt parse
 
 WORKDIR /usr/app
@@ -111,6 +125,7 @@ COPY --from=venv-airflow-pytest /opt/venvs/airflow /opt/venvs/airflow
 COPY --from=venv-dbt-sqlfluff /opt/venvs/dbt /opt/venvs/dbt
 COPY --from=venv-webapps-pytest /opt/venvs/webapps /opt/venvs/webapps
 COPY --from=venv-tools /opt/venvs/tools /opt/venvs/tools
+COPY --from=dbt-packages /opt/dbt-packages /opt/dbt-packages
 
 # webapps first, so "python" and "pytest" are the web apps'. each tool still runs with its own venv's python
 ENV PATH=/opt/venvs/webapps/bin:/opt/venvs/tools/bin:$PATH
