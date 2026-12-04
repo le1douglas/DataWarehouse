@@ -12,7 +12,7 @@ from collections.abc import Callable
 
 from nicegui import app, ui
 
-from webapps.pens.pen import Pen
+from webapps.state.pens.pen import Pen
 
 # the key in app.storage.general of whether the walk page uses a mock pen, set in the settings dialog
 # - one value for every browser, kept across restarts

@@ -1,8 +1,8 @@
 """The walk through the rooms, such as the morning walk: no UI, so it is tested without a browser."""
 
 from webapps.settings import WalkSettings
-from webapps.state.journal_entry import AbsolutePosition, JournalEntry
-from webapps.state.journal_entry_csv import JournalEntryCsv
+from webapps.state.journal_entry.journal_entry import AbsolutePosition, JournalEntry
+from webapps.state.journal_entry.journal_entry_csv import JournalEntryCsv
 
 # the step of each direction through the open room, by the grid of two columns: left and right in walk order, up
 # and down in the same column. one column, on a narrow screen, is not followed: a keyboard means a wide one

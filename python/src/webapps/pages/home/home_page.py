@@ -1,9 +1,9 @@
-"""The page at /: which walk, a button for each, to its page (pages/walk_page.py), and the settings."""
+"""The page at /: which walk, a button for each, to its page (pages/walk/walk_page.py), and the settings."""
 
 from nicegui import ui
 
+from webapps.pages.home.ui.settings_dialog import SettingsDialog
 from webapps.settings import VERSION, WALKS
-from webapps.ui.settings_dialog import SettingsDialog
 from webapps.ui.status_bar import StatusBar
 
 

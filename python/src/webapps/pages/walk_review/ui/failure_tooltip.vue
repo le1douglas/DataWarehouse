@@ -1,5 +1,5 @@
 <!--
-the box of CellTooltip (cell_tooltip.py): the tooltip of the grid cell under the pointer, next to the pointer
+the box of FailureTooltip (failure_tooltip.py): the tooltip of the grid cell under the pointer, next to the pointer
 - a container only: each tooltip is a named slot, filled in Python with any NiceGUI elements. the box shows the one
   the hovered cell names, by its key in the grid's context, tooltipKeys
 - one box for every cell: it stays open from cell to cell, only its content and place change, no delay, no flicker

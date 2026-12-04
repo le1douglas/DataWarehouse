@@ -5,8 +5,8 @@ from typing import Any
 
 from nicegui import ui
 
-from webapps.state.journal_entry import METRICS, ML_DIGITS, NOT_RECEIVED, AbsolutePosition, JournalEntry
-from webapps.state.journal_entry_csv import format_live_value, format_ml
+from webapps.state.journal_entry.journal_entry import METRICS, ML_DIGITS, NOT_RECEIVED, AbsolutePosition, JournalEntry
+from webapps.state.journal_entry.journal_entry_csv import format_live_value, format_ml
 
 # the look of the card by its status
 CONFIRMED_LOOK = "bg-green-1"

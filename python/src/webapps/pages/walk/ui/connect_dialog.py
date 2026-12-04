@@ -2,7 +2,7 @@
 
 from nicegui import ui
 
-from webapps.pens.pen import Pen
+from webapps.state.pens.pen import Pen
 
 
 class ConnectDialog(ui.dialog):

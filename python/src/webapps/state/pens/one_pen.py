@@ -10,7 +10,7 @@ from pathlib import Path
 from nicegui import ui
 from nicegui.events import GenericEventArguments
 
-from webapps.pens.pen import Pen
+from webapps.state.pens.pen import Pen
 
 # the browser's side: the chooser, the connection and the notifications
 JS = (Path(__file__).parent / "one_pen.js").read_text()

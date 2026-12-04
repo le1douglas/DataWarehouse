@@ -8,28 +8,28 @@ The walk page is used only with a pen connected: without one, a dialog that cann
 Connect pen, and goes once a pen connects. The page under it stays as it is: what is typed, and the live
 values last received, until the pen that connects sends its own.
 
-The walk page draws and asks; the walk (state/walk.py) decides: which room is open, which entry is selected,
+The walk page draws and asks; the walk (state/walk/walk.py) decides: which room is open, which entry is selected,
 when a confirm is allowed, and every read and write of the csv. Each card (ui/journal_entry_card.py) is drawn
 again after a selection, a confirm, a delete, and a move to another room (ui/room_selector.py).
 
 The page knows nothing of the pen's bytes: the pen, a OnePen connected by the browser over Web Bluetooth
-(pens/one_pen.py), gives it decoded values through callbacks.
+(state/pens/one_pen.py), gives it decoded values through callbacks.
 """
 
 from nicegui import events, ui
 
-from webapps.pens.mock_pen import MockPen, is_mock_pen_on
-from webapps.pens.one_pen import OnePen
-from webapps.pens.pen import Pen
+from webapps.pages.walk.ui.connect_dialog import ConnectDialog
+from webapps.pages.walk.ui.journal_entry_card import JournalEntryCard, format_bench_spot_label
+from webapps.pages.walk.ui.room_panels import RoomPanels
+from webapps.pages.walk.ui.room_selector import RoomSelector
 from webapps.settings import WALKS, get_work_in_progress_csv_path
-from webapps.state.journal_entry import AbsolutePosition
-from webapps.state.journal_entry_csv import JournalEntryCsv
-from webapps.state.walk import Walk
+from webapps.state.journal_entry.journal_entry import AbsolutePosition
+from webapps.state.journal_entry.journal_entry_csv import JournalEntryCsv
+from webapps.state.pens.mock_pen import MockPen, is_mock_pen_on
+from webapps.state.pens.one_pen import OnePen
+from webapps.state.pens.pen import Pen
+from webapps.state.walk.walk import Walk
 from webapps.ui.confirm_dialog import ConfirmDialog
-from webapps.ui.connect_dialog import ConnectDialog
-from webapps.ui.journal_entry_card import JournalEntryCard, format_bench_spot_label
-from webapps.ui.room_panels import RoomPanels
-from webapps.ui.room_selector import RoomSelector
 from webapps.ui.status_bar import StatusBar
 
 

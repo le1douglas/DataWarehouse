@@ -3,10 +3,14 @@ load of its export highlighted."""
 
 from nicegui import events, ui
 
-from webapps.state.journal_entry_csv import CSV_COLUMNS, EDITABLE_COLUMNS, JournalEntryCsv, get_row_absolute_position
-from webapps.ui.cell_tooltip import CellTooltip
-from webapps.ui.failure_tooltip import build_failure_tooltip
-from webapps.warehouse.failures_feedback_row import FailuresFeedbackRow
+from webapps.pages.walk_review.ui.failure_tooltip import FailureTooltip
+from webapps.state.journal_entry.journal_entry_csv import (
+    CSV_COLUMNS,
+    EDITABLE_COLUMNS,
+    JournalEntryCsv,
+    get_row_absolute_position,
+)
+from webapps.state.warehouse.failures_feedback_row import FailuresFeedbackRow
 
 # the Quasar classes of a failure, by its status: a cell's stronger than a whole row's
 _CELL_CLASSES = {"fail": "bg-red-3", "warn": "bg-orange-2"}
@@ -36,13 +40,13 @@ class ReviewGrid(ui.aggrid):
     - the csv read when the page is drawn, and again when failures are shown: a change made to it elsewhere shows
       then, or on a reload
     - the failures of a load: each cell its test names highlighted, or the whole row when it names none, each cell's
-      failures in its tooltip (failure_tooltip.py, in a CellTooltip). AG Grid's context holds them, by row id, read
-      by cellClass, getRowClass and CellTooltip
+      failures in its tooltip (FailureTooltip). AG Grid's context holds them, by row id, read by cellClass,
+      getRowClass and FailureTooltip
     """
 
     def __init__(self, journal: JournalEntryCsv) -> None:
         self._journal = journal
-        self._tooltip = CellTooltip()
+        self._tooltip = FailureTooltip()
         super().__init__(
             {
                 "columnDefs": [_LINE_COLUMN, *(_define_column(column) for column in CSV_COLUMNS)],
@@ -102,8 +106,7 @@ class ReviewGrid(ui.aggrid):
         }
         self._tooltip.clear_contents()
         for key in {key for row_keys in tooltip_keys.values() for key in row_keys.values()}:
-            with self._tooltip.add_content(key):
-                build_failure_tooltip([failures[int(place)] for place in key.split("-")])
+            self._tooltip.add_failures(key, [failures[int(place)] for place in key.split("-")])
         self.options["rowData"] = rows
         self.options["context"] = _make_context(cell_classes, row_classes, tooltip_keys)
         self.update()
@@ -129,7 +132,7 @@ def _make_context(
     cell_classes: dict[str, dict[str, str]], row_classes: dict[str, str], tooltip_keys: dict[str, dict[str, str]]
 ) -> dict:
     """AG Grid's context, the failures highlighted, by row id: each cell's class, each whole row's, the key of each
-    cell's tooltip in the CellTooltip. Empty: none."""
+    cell's tooltip in the FailureTooltip. Empty: none."""
     return {"cellClasses": cell_classes, "rowClasses": row_classes, "tooltipKeys": tooltip_keys}
 
 

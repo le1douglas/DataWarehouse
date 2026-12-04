@@ -12,8 +12,8 @@ from datetime import datetime
 from pathlib import Path
 
 from webapps.settings import TIMEZONE, WalkSettings
-from webapps.state.journal_entry import SKIPPED
-from webapps.state.journal_entry_csv import NOT_AVAILABLE
+from webapps.state.journal_entry.journal_entry import SKIPPED
+from webapps.state.journal_entry.journal_entry_csv import NOT_AVAILABLE
 
 OLD_CSV_COLUMNS = (
     "date_time",

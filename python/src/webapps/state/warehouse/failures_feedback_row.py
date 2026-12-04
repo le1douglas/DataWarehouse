@@ -7,7 +7,7 @@
 
 from dataclasses import dataclass
 
-from webapps.warehouse.failures_feedback_field import FailuresFeedbackField
+from webapps.state.warehouse.failures_feedback_field import FailuresFeedbackField
 
 
 @dataclass(frozen=True)

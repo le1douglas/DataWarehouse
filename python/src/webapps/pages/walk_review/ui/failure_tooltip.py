@@ -1,8 +1,14 @@
 """The tooltip of a cell of the review grid the load of the export failed or warned on: what each test said, what the
-file sent and what staging made of it.
+file sent and what staging made of it. One box for every cell, next to the pointer (failure_tooltip.vue).
 
-- NiceGUI elements in the box of CellTooltip (cell_tooltip.py), a block per failure, a line between two:
-  ⚠ and its status in its color, the test's message, then a grid per staging column it names
+- a tooltip per key, its failures built in Python as NiceGUI elements: tooltip.add_failures(key, failures)
+- the grid names each cell's key in its context, tooltipKeys: {row id: {column: key}}. a cell without one shows none
+- several cells can name the same key: their tooltip is built once
+- every tooltip is in the page from the start: the browser only switches between them, no round trip on hover
+
+What a tooltip shows:
+- a block per failure, a line between two: ⚠ and its status in its color, the test's message, then a grid per
+  staging column it names
 - the grid: a column per file column the staging column comes from, its name over the text the file sent, then →,
   then the staging column over the value staging judged
 - every staging column of a failure, not only the cell's: absolute_position names room, bench and spot together
@@ -14,8 +20,8 @@ from typing import Any
 
 from nicegui import ui
 
-from webapps.warehouse.failures_feedback_field import FailuresFeedbackField
-from webapps.warehouse.failures_feedback_row import FailuresFeedbackRow
+from webapps.state.warehouse.failures_feedback_field import FailuresFeedbackField
+from webapps.state.warehouse.failures_feedback_row import FailuresFeedbackRow
 
 # the lines of a grid: under its names, and between two file columns. the text's own color, faded, so they show
 # on the tooltip's background in light and dark mode
@@ -24,14 +30,32 @@ _LINE = "1px solid color-mix(in srgb, currentColor 40%, transparent)"
 _STATUS_CLASSES = {"fail": "text-red-8", "warn": "text-orange-9"}
 
 
-def build_failure_tooltip(failures: list[FailuresFeedbackRow]) -> None:
-    """The tooltip of a cell, from every failure on it, in the order given, in the current slot
-    (CellTooltip.add_content)."""
-    with ui.column().classes("gap-2"):
-        for place, failure in enumerate(failures):
-            if place:
-                ui.separator()
-            _build_failure(failure)
+class FailureTooltip(ui.element, component="failure_tooltip.vue"):
+    """The box, empty until add_failures. A grid shows it through grid_handlers."""
+
+    def grid_handlers(self) -> dict:
+        """The grid's options that show the hovered cell's tooltip.
+
+        - getElement: NiceGUI's, the Vue component of this element in the browser
+        """
+        return {
+            ":onCellMouseOver": f"params => getElement({self.id}).show(params)",
+            ":onCellMouseOut": f"params => getElement({self.id}).hide()",
+        }
+
+    def add_failures(self, key: str, failures: list[FailuresFeedbackRow]) -> None:
+        """The tooltip of key, from every failure on its cells, in the order given: a named slot of the box."""
+        with self.add_slot(key), ui.column().classes("gap-2"):
+            for place, failure in enumerate(failures):
+                if place:
+                    ui.separator()
+                _build_failure(failure)
+
+    def clear_contents(self) -> None:
+        """Every tooltip gone, its elements and its slot."""
+        self.clear()
+        self.slots = {"default": self.default_slot}
+        self.update()
 
 
 def _build_failure(failure: FailuresFeedbackRow) -> None:

@@ -6,18 +6,18 @@ from pathlib import Path
 import httpx
 from nicegui import ui
 
+from webapps.pages.walk_review.ui.load_dialog import LoadDialog
+from webapps.pages.walk_review.ui.load_report_box import LoadReportBox
+from webapps.pages.walk_review.ui.review_grid import ReviewGrid
 from webapps.settings import EXPORT_DIR, OLD_EXPORT_DIR, TIMEZONE, WALKS, get_work_in_progress_csv_path
-from webapps.state.journal_entry_csv import JournalEntryCsv
-from webapps.state.walk import Walk
-from webapps.to_old_journal_entries import write_old_journal_entries
+from webapps.state.journal_entry.journal_entry_csv import JournalEntryCsv
+from webapps.state.journal_entry.to_old_journal_entries import write_old_journal_entries
+from webapps.state.walk.walk import Walk
+from webapps.state.warehouse import load_dataset
+from webapps.state.warehouse.failures_feedback_load import read_failures_feedback_load
+from webapps.state.warehouse.failures_feedback_row import read_failures_feedback_rows
 from webapps.ui.confirm_dialog import ConfirmDialog
-from webapps.ui.load_dialog import LoadDialog
-from webapps.ui.load_report_box import LoadReportBox
-from webapps.ui.review_grid import ReviewGrid
 from webapps.ui.status_bar import StatusBar
-from webapps.warehouse import load_dataset
-from webapps.warehouse.failures_feedback_load import read_failures_feedback_load
-from webapps.warehouse.failures_feedback_row import read_failures_feedback_rows
 
 # the dataset of load_dataset a walk's export is
 DATASET = "journal_entries"

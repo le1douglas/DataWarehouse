@@ -3,7 +3,7 @@
 from nicegui import app, events, ui
 
 from webapps import settings
-from webapps.pens.mock_pen import STORAGE_KEY, is_mock_pen_on
+from webapps.state.pens.mock_pen import STORAGE_KEY, is_mock_pen_on
 
 
 class SettingsDialog(ui.dialog):

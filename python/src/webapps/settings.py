@@ -58,8 +58,9 @@ USER_FILES_MOUNT = Path(os.environ["USER_FILES_MOUNT"])
 # the folder the review page exports the csv of a walk to, <yyyy-mm-dd>-<walk>.csv: the app's subfolder of the user
 # files, which the loads read. made when missing
 EXPORT_DIR = USER_FILES_MOUNT / "webapps" / "journal_entries"
-# temporary: the folder the same export writes the walk to in the old journal entries format (to_old_journal_entries.py)
+# temporary: the folder the same export writes the walk to in the old format
+# (state/journal_entry/to_old_journal_entries.py)
 # - next to EXPORT_DIR, in the same user files (USER_FILES_DIR in the env file): dev and prod each have their own
 OLD_EXPORT_DIR = USER_FILES_MOUNT / "webapps" / "old_journal_entries"
-# Airflow's REST API, which the review page starts a load through (warehouse/load_dataset.py)
+# Airflow's REST API, which the review page starts a load through (state/warehouse/load_dataset.py)
 AIRFLOW_API_URL = os.environ["AIRFLOW_API_URL"]
