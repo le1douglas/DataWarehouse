@@ -1,7 +1,8 @@
 # prod setup: builds the images of the git tag in RELEASE (docker/.env.prod), starts the stack and builds every relation
+# (the dag setup_warehouse)
 # - the images are built from the tag's code: the repo is switched to it and back, even when the build fails
 # - images of RELEASE that exist are not rebuilt
-# - safe to run again, and needed again after a seed or a model changes. silver keeps what it holds
+# - safe to run again. silver keeps what it holds
 # - not during a load: up can recreate the scheduler, and the build touches silver
 # - loads nothing: start the dag load_dataset in airflow, once per file
 # needs the prod env file (01_setup_env.ps1), Docker Desktop running and no uncommitted changes. from the repo root:
@@ -57,7 +58,7 @@ try {
 
     Start-Warehouse $prod
 
-    Invoke-SetupBuild $prod
+    Invoke-SetupWarehouse 'docker\.env.prod'
 
     Write-Host "prod setup done, on $release"
 }

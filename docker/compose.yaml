@@ -55,7 +55,7 @@ x-dbt-env: &dbt_env
   DBT_ENV_SECRET_PASSWORD: *postgres_password
   # what dbt writes: one folder per release, so a rollback finds its own unchanged, and per role, so no dbt command
   # overwrites what another reads. the roles:
-  # - setup-build: the setup scripts' build
+  # - setup-build: the setup build, the dag setup_warehouse's
   # - load: the load dag's dbt builds, one load at a time (load_dataset.py)
   # - interactive: any dbt command that names no target, such as yours or dbt Power User's
   DBT_STATE_DIR: /dbt-state/${RELEASE}

@@ -1,5 +1,6 @@
-# dev setup: builds the images, starts the stack and builds every relation
-# - safe to run again, and needed again after a seed or a model changes. silver keeps what it holds
+# dev setup: builds the images, starts the stack and builds every relation (the dag setup_warehouse)
+# - safe to run again. after a seed or a model changes, the dag setup_warehouse alone is enough. silver keeps what it
+#   holds
 # - not during a load: up can recreate the scheduler, and the build touches silver
 # - loads nothing: start the dag load_dataset in airflow, once per file
 # needs the env file (01_setup_env.ps1) and Docker Desktop running. from the repo root:
@@ -22,7 +23,7 @@ try {
 
     Start-Warehouse $dev
 
-    Invoke-SetupBuild $dev
+    Invoke-SetupWarehouse 'docker\.env'
 
     Write-Host 'dev setup done. next: the dag load_dataset in the airflow ui, once per file'
 }

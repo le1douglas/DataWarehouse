@@ -31,17 +31,39 @@ function Start-Warehouse([string[]]$Compose) {
     Assert-Ok 'docker compose up'
 }
 
-function Invoke-SetupBuild([string[]]$Compose) {
-    # the scheduler runs dbt for the dags, so its connection is the one that counts
-    Write-Host 'checking the dbt connection'
-    & docker @Compose exec -T airflow-scheduler dbt debug
-    Assert-Ok 'dbt debug'
+# a NAME=value line of the env file, such as RELEASE or AIRFLOW_PORT
+function Get-EnvValue([string]$envFile, [string]$name) {
+    $line = Select-String -Path $envFile -Pattern "^$name=(.+)$" | Select-Object -First 1
+    if (-not $line) { throw "no $name= line in $envFile" }
+    return $line.Matches[0].Groups[1].Value.Trim()
+}
 
-    # the setup selector (data_build_tool/selectors.yml): silver and gold are created empty, or keep what they hold
-    # - its own target, setup-build, so it never writes another role's folder
-    # - it builds what a load builds: never during a load
-    # - single quotes leave the variables to bash, in the container
-    Write-Host 'building the seeds, every model and elementary'
-    & docker @Compose exec -T airflow-scheduler bash -c 'dbt build --selector setup --target-path $DBT_STATE_DIR/setup-build/target --log-path $DBT_STATE_DIR/setup-build/logs'
-    Assert-Ok 'dbt build --selector setup'
+# the dag setup_warehouse (airflow/dags/setup_warehouse.py): every relation built, in airflow, in the publish pool
+# - through airflow's rest api on its localhost port, as the webapps reach it: no login (x-airflow-env)
+# - waits for the dag first: the dag-processor sees a new dag file only every refresh_interval, 300 s
+# - then one run, waited for: the setup fails unless it succeeds. its log is in the airflow ui
+# - it builds what a load builds: never during a load
+function Invoke-SetupWarehouse([string]$envFile) {
+    $api = "http://localhost:$(Get-EnvValue $envFile 'AIRFLOW_PORT')/api/v2/dags/setup_warehouse"
+
+    Write-Host 'waiting for airflow to read the dag setup_warehouse'
+    $deadline = (Get-Date).AddMinutes(10)
+    while ($true) {
+        try { Invoke-RestMethod -Uri $api | Out-Null; break }
+        catch {
+            if ((Get-Date) -gt $deadline) { throw "airflow has not read setup_warehouse after 10 minutes: $_" }
+            Start-Sleep -Seconds 10
+        }
+    }
+
+    Write-Host 'building the seeds, every model and elementary: the dag setup_warehouse'
+    $body = @{ logical_date = $null } | ConvertTo-Json
+    $run = Invoke-RestMethod -Method Post -Uri "$api/dagRuns" -Body $body -ContentType 'application/json'
+    $runUri = "$api/dagRuns/$([uri]::EscapeDataString($run.dag_run_id))"
+    do {
+        Start-Sleep -Seconds 10
+        $state = (Invoke-RestMethod -Uri $runUri).state
+    } while ($state -notin 'success', 'failed')
+    if ($state -ne 'success') { throw "setup_warehouse run $($run.dag_run_id) $state`: see its log in the airflow ui" }
+    Write-Host "setup_warehouse run $($run.dag_run_id) succeeded"
 }
