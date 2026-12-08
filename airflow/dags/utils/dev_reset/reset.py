@@ -1,4 +1,4 @@
-# a dev database brought back to no load (dag clear_loads), or to new (dag reset_database)
+# a dev database brought back to new (dag reset_database)
 # - imported as utils.dev_reset.reset: the dags folder is on the python path
 import os
 from pathlib import Path
@@ -9,11 +9,10 @@ from psycopg import sql
 from utils.database import connect, read_query
 
 # the queries, in sql/ next to this file
-_CLEAR_LOADS = read_query(__file__, "clear_loads")
 _DROP_DATABASE = read_query(__file__, "drop_database")
 _CREATE_DATABASE = read_query(__file__, "create_database")
 
-# dev's release (DBT_STATE_DIR is /dbt-state/<release>): the only one whose loads may be cleared or database reset
+# dev's release (DBT_STATE_DIR is /dbt-state/<release>): the only one whose database may be reset
 _DEV_RELEASE = "dev"
 
 # the ddl of bronze and dw_control, which postgres-init runs on every up (docker/compose.yaml)
@@ -24,22 +23,10 @@ _DDL = Path("/usr/app/postgres/01_create_schemas_and_tables.sql")
 def assert_dev(action: str) -> None:
     # raises outside dev: DBT_STATE_DIR is set on the scheduler only, which runs the task, so the check is in the task
     # and not when the dag is parsed
-    # action: what is refused, for the message, such as "loads are cleared"
+    # action: what is refused, for the message, such as "the database is reset"
     release = Path(os.environ["DBT_STATE_DIR"]).name
     if release != _DEV_RELEASE:
         raise RuntimeError(f"release {release}: {action} only in {_DEV_RELEASE}")
-
-
-def clear_loads() -> None:
-    # empties ctl_loads and silver, in one transaction
-    assert_dev("loads are cleared")
-    try:
-        with connect() as connection:
-            connection.execute(_CLEAR_LOADS)
-    except psycopg.Error as error:
-        print(f"ctl_loads and silver not cleared: {error}")
-        raise
-    print("ctl_loads and silver cleared: every file can be loaded again")
 
 
 def reset_database() -> None:
