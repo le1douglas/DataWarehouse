@@ -3,6 +3,9 @@
 One per absolute position of the walk, filled in any order: what its card shows and what the csv writes. It is the
 same entry before and after it is confirmed, only stamped. Every rule of what a journal entry needs, by its
 reading_status, is here. How it is written to the csv is journal_entry_csv.py.
+
+Its ml and live values are text, as the csv stores them: none of them is reckoned with, so a value the review set,
+such as 2x or an empty cell, is shown and written again as it is. Staging judges it.
 """
 
 from dataclasses import dataclass, replace
@@ -21,6 +24,8 @@ IN_PROGRESS = "in_progress"
 NOT_RECEIVED = ""
 # the most digits of an ml, the mask of its field: up to 9999, so staging's range test still judges it
 ML_DIGITS = 4
+# the decimals of each live value, kept as text when the pen sends it
+DECIMALS = {"ph": 2, "ec": 2, "temperature": 1}
 
 # room, bench and spot: which journal entry of the walk it is
 type AbsolutePosition = tuple[str, str, str]
@@ -30,8 +35,10 @@ type AbsolutePosition = tuple[str, str, str]
 class JournalEntry:
     """One reading at a spot of a room.
 
-    - live values (ph, ec, temperature): NOT_RECEIVED until the pen sends one, None for one it has not got
-    - ml, remarks: typed by the user. remarks is optional, empty for none
+    - live values (ph, ec, temperature): NOT_RECEIVED until the pen sends one, None for one it has not got. text,
+      with its DECIMALS
+    - ml, remarks: typed by the user. ml: text, None for none. remarks is optional, empty for none
+    - read from the csv: ml and the live values as the csv has them, whatever the review set
     - reading_status: in_progress, until it is confirmed (measured) or skipped
     - date_time, device: stamped when it is confirmed or skipped, with its reading_status
     - confirmed: its reading_status is not in_progress. measured or skipped
@@ -42,10 +49,10 @@ class JournalEntry:
     bench: str = ""
     date_time: datetime | None = None
     device: str = ""
-    ph: float | str | None = NOT_RECEIVED
-    ec: float | str | None = NOT_RECEIVED
-    temperature: float | str | None = NOT_RECEIVED
-    ml: int | None = None
+    ph: str | None = NOT_RECEIVED
+    ec: str | None = NOT_RECEIVED
+    temperature: str | None = NOT_RECEIVED
+    ml: str | None = None
     remarks: str = ""
     reading_status: str = IN_PROGRESS
 
@@ -88,7 +95,8 @@ class JournalEntry:
         return skipped
 
     def receive_live_value(self, metric: str, value: float | None) -> None:
-        setattr(self, metric, value)
+        """A live value of the pen, kept as text with its DECIMALS. None: one the pen has not got."""
+        setattr(self, metric, None if value is None else f"{value:.{DECIMALS[metric]}f}")
 
     def clear_live_values(self) -> None:
         """Every live value back to not received, as before the pen sent any."""

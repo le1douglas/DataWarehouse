@@ -1,8 +1,9 @@
 """The csv of the journal entries confirmed, of every room: written from the walk's list, which reads it when the
 page opens.
 
-Everything of the file's format is here: the columns, n.a, the decimals, the date_time with its offset.
-What a journal entry holds is journal_entry.py: the csv writes it as it is.
+Everything of the file's format is here: the columns, n.a, the date_time with its offset.
+What a journal entry holds is journal_entry.py: the csv writes it as it is. Its ml and live values are text already,
+the decimals of the pen's included: only None is n.a, so a row read and written again is unchanged.
 """
 
 import csv
@@ -19,8 +20,6 @@ from webapps.settings import TIMEZONE
 DATASET = "journal_entries"
 # the columns a review may set, by name: every other stays as the app wrote it
 EDITABLE_COLUMNS = ("ml", "ec", "ph", "temperature", "remarks")
-# the decimals of each live value
-DECIMALS = {"ph": 2, "ec": 2, "temperature": 1}
 # a value not taken: None in a journal entry. never an empty string, so staging tells it from a value lost on the way
 NOT_AVAILABLE = "n.a"
 
@@ -119,14 +118,9 @@ def get_row_absolute_position(row: dict[str, str]) -> AbsolutePosition:
     return row["room"], row["bench"], row["spot"]
 
 
-def format_ml(ml: int | None) -> str:
-    """The ml as the csv writes it: n.a for none."""
-    return NOT_AVAILABLE if ml is None else str(ml)
-
-
-def format_live_value(metric: str, value: float | None) -> str:
-    """A live value as the csv writes it: n.a for one not got."""
-    return NOT_AVAILABLE if value is None else f"{value:.{DECIMALS[metric]}f}"
+def format_value(value: str | None) -> str:
+    """The ml or a live value as the csv writes it: as it is, n.a for none."""
+    return NOT_AVAILABLE if value is None else value
 
 
 def _format_row(entry: JournalEntry) -> dict[str, str]:
@@ -136,7 +130,7 @@ def _format_row(entry: JournalEntry) -> dict[str, str]:
         "date_time": entry.date_time.isoformat(timespec="microseconds"),
         "device": entry.device,
         "spot": entry.spot,
-        "ml": format_ml(entry.ml),
+        "ml": format_value(entry.ml),
         "room": entry.room,
         "bench": entry.bench,
         # only spaces is none
@@ -144,25 +138,25 @@ def _format_row(entry: JournalEntry) -> dict[str, str]:
         "reading_status": entry.reading_status,
     }
     for metric in METRICS:
-        row[metric] = format_live_value(metric, getattr(entry, metric))
+        row[metric] = format_value(getattr(entry, metric))
     return {column: row[column] for column in get_csv_columns()}
 
 
 def _parse_row(row: dict[str, str]) -> JournalEntry:
-    """The journal entry of a row: n.a becomes None."""
-    live = {metric: _parse_number(row[metric], float) for metric in METRICS}
+    """The journal entry of a row: n.a becomes None, the ml and live values stay text as they are."""
+    live = {metric: _parse_value(row[metric]) for metric in METRICS}
     return JournalEntry(
         spot=row["spot"],
         room=row["room"],
         bench=row["bench"],
         date_time=datetime.fromisoformat(row["date_time"]).astimezone(TIMEZONE),
         device=row["device"],
-        ml=_parse_number(row["ml"], int),
+        ml=_parse_value(row["ml"]),
         remarks=row["remarks"],
         reading_status=row["reading_status"],
         **live,
     )
 
 
-def _parse_number(text: str, kind: type) -> float | int | None:
-    return None if text == NOT_AVAILABLE else kind(text)
+def _parse_value(text: str) -> str | None:
+    return None if text == NOT_AVAILABLE else text

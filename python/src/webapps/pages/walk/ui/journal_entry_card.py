@@ -6,7 +6,7 @@ from typing import Any
 from nicegui import ui
 
 from webapps.core.journal_entry.journal_entry import METRICS, ML_DIGITS, NOT_RECEIVED, AbsolutePosition, JournalEntry
-from webapps.core.journal_entry.journal_entry_csv import format_live_value, format_ml
+from webapps.core.journal_entry.journal_entry_csv import format_value
 
 # the look of the card by its status
 CONFIRMED_LOOK = "bg-green-1"
@@ -103,8 +103,10 @@ class JournalEntryCard(ui.card):
         """Its values, read only, and Delete."""
         self.classes(CONFIRMED_LOOK)
         for metric, value in self._values.items():
-            value.set_text(format_live_value(metric, getattr(entry, metric)))
-        self._ml.value = format_ml(entry.ml)
+            value.set_text(format_value(getattr(entry, metric)))
+        # no mask: the ml as the csv has it, such as 2x set by the review, not cut to its digits
+        self._ml.props(remove="mask")
+        self._ml.value = format_value(entry.ml)
         self._remarks.value = entry.remarks
         # read only, not disabled: shown as clearly as when it was typed
         for field in self._fields:
@@ -115,8 +117,8 @@ class JournalEntryCard(ui.card):
     def _bind_entry(self, entry: JournalEntry) -> None:
         """Bound to the unconfirmed entry, so the live values and the typing show by themselves."""
         for metric, value in self._values.items():
-            value.bind_text_from(entry, metric, backward=lambda v, q=metric: _format_shown_value(q, v))
-        self._ml.bind_value(entry, "ml", forward=lambda text: int(text) if text else None, backward=_format_ml_field)
+            value.bind_text_from(entry, metric, backward=_format_shown_value)
+        self._ml.bind_value(entry, "ml", forward=lambda text: text or None, backward=_format_ml_field)
         self._remarks.bind_value(entry, "remarks")
 
     def _enable_selected(
@@ -183,13 +185,13 @@ def _format_spot_label(spot: str) -> str:
     return spot.replace("_", " ").title()
 
 
-def _format_ml_field(ml: int | None) -> str:
+def _format_ml_field(ml: str | None) -> str:
     """The ml as the field shows it, empty for none."""
-    return "" if ml is None else str(ml)
+    return "" if ml is None else ml
 
 
-def _format_shown_value(metric: str, value: float | str | None) -> str:
+def _format_shown_value(value: str | None) -> str:
     """A live value as the card shows it: – until it is received, then as the csv writes it."""
     if value == NOT_RECEIVED:
         return "–"
-    return format_live_value(metric, value)
+    return format_value(value)
