@@ -16,6 +16,8 @@ from utils.dbt_task import DBT_STATE_FOLDER_METADATA_EXPORT, make_dbt_task, rest
     catchup=False,
     # one refresh at a time: its builds share one folder, DBT_STATE_FOLDER_METADATA_EXPORT
     max_active_runs=1,
+    # a new airflow database starts it unpaused: a run started by hand would otherwise wait queued
+    is_paused_upon_creation=False,
     # a failed refresh is looked at before it runs again
     default_args={"retries": 0},
     tags=["metadata"],

@@ -36,6 +36,8 @@ _RECORD_RETRIES = {"retries": 3, "retry_delay": timedelta(seconds=30)}
     # one load at a time, of any dataset: the dbt builds share one folder, and the staging view holds the load from
     # audit to publish
     max_active_runs=1,
+    # a new airflow database starts it unpaused: a paused dag queues every load, the webapps' too, until it gives up
+    is_paused_upon_creation=False,
     # no retries: a failed run ends its load, the file is sent again as a new load
     default_args={"retries": 0},
     tags=["load"],
