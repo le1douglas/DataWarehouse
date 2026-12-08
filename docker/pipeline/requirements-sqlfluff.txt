@@ -54,7 +54,7 @@ dbt-common==1.39.0
     #   -c docker/pipeline/requirements-dbt.txt
     #   dbt-adapters
     #   dbt-core
-dbt-core==1.12.5
+dbt-core==1.12.8
     # via
     #   -c docker/pipeline/requirements-dbt.txt
     #   sqlfluff-templater-dbt

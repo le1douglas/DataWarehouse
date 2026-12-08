@@ -33,7 +33,7 @@ dbt-common==1.39.0
     #   dbt-adapters
     #   dbt-core
     #   dbt-postgres
-dbt-core==1.12.5
+dbt-core==1.12.8
     # via
     #   -r docker/pipeline/requirements-dbt.in
     #   dbt-postgres
