@@ -16,7 +16,7 @@ function Test-Docker {
 
 function Assert-Ready([string]$envFile) {
     if (-not (Test-Path $envFile)) {
-        throw "missing: ${envFile}. run: powershell -ExecutionPolicy Bypass -File docker\01_setup_env.ps1"
+        throw "missing: ${envFile}. double-click docker\01_setup_env.cmd"
     }
     if (-not (Test-Docker version --format '{{.Server.Version}}')) {
         throw 'docker does not answer: open Docker Desktop and wait until the engine runs'

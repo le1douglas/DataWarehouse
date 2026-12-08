@@ -1,5 +1,5 @@
-# every relation of the warehouse built: started by the setup scripts after up (docker/setup_common.ps1), and by hand
-# after a seed or a model changes
+# every relation of the warehouse built: started by the setup scripts after up (docker/setup/setup_common.ps1), and
+# by hand after a seed or a model changes
 # - the setup build (data_build_tool/selectors.yml): the seeds, every model and elementary's tables, without the data
 #   tests of a load. silver and gold are created empty, or keep what they hold
 # - not the ddl: postgres-init runs it on every up (docker/compose.yaml)

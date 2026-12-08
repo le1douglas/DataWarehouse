@@ -3,8 +3,9 @@
 #   holds
 # - not during a load: up can recreate the scheduler, and the build touches silver
 # - loads nothing: start the dag load_dataset in airflow, once per file
-# needs the env file (01_setup_env.ps1) and Docker Desktop running. from the repo root:
-#   powershell -ExecutionPolicy Bypass -File docker\02_setup_dev.ps1
+# needs the env file (01_setup_env.ps1) and Docker Desktop running
+# double-click docker\02_setup_dev.cmd, or from the repo root:
+#   powershell -ExecutionPolicy Bypass -File docker\setup\02_setup_dev.ps1
 $ErrorActionPreference = 'Stop'
 
 . "$PSScriptRoot\setup_common.ps1"
@@ -12,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 $dev = @("compose", "-f", "docker/compose.yaml", "-f", "docker/compose.dev.yaml")
 
 # the paths below are from the repo root
-Push-Location (Resolve-Path "$PSScriptRoot\..")
+Push-Location (Resolve-Path "$PSScriptRoot\..\..")
 try {
     Assert-Ready 'docker\.env'
 

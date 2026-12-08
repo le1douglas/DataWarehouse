@@ -5,8 +5,9 @@
 # - safe to run again. silver keeps what it holds
 # - not during a load: up can recreate the scheduler, and the build touches silver
 # - loads nothing: start the dag load_dataset in airflow, once per file
-# needs the prod env file (01_setup_env.ps1) and Docker Desktop running. from the repo root:
-#   powershell -ExecutionPolicy Bypass -File docker\03_setup_prod.ps1
+# needs the prod env file (01_setup_env.ps1) and Docker Desktop running
+# double-click docker\03_setup_prod.cmd, or from the repo root:
+#   powershell -ExecutionPolicy Bypass -File docker\setup\03_setup_prod.ps1
 $ErrorActionPreference = 'Stop'
 
 . "$PSScriptRoot\setup_common.ps1"
@@ -14,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 $prod = @("compose", "-f", "docker/compose.yaml", "-f", "docker/compose.prod.yaml", "--env-file", "docker/.env.prod")
 
 # the paths below are from the repo root
-Push-Location (Resolve-Path "$PSScriptRoot\..")
+Push-Location (Resolve-Path "$PSScriptRoot\..\..")
 try {
     Assert-Ready 'docker\.env.prod'
 

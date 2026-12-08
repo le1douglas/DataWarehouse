@@ -1,8 +1,12 @@
 # creates the env files .env (dev) and .env.prod next to compose.yaml
 # - when some exist, one question: yes overwrites them all, no creates only the missing ones
 # - the user files folder is temporary, until the day-to-day one is decided
-# run from Windows: powershell -ExecutionPolicy Bypass -File docker\01_setup_env.ps1
+# double-click docker\01_setup_env.cmd, or from the repo root:
+#   powershell -ExecutionPolicy Bypass -File docker\setup\01_setup_env.ps1
 $ErrorActionPreference = 'Stop'
+
+# where the env files go: docker\, next to compose.yaml, the folder above this script's
+$dockerDir = Split-Path $PSScriptRoot
 
 function Read-Password([string]$environment) {
     while ($true) {
@@ -35,7 +39,7 @@ function Get-LatestRelease {
 }
 
 $names = '.env', '.env.prod'
-$existing = @($names | Where-Object { Test-Path (Join-Path $PSScriptRoot $_) })
+$existing = @($names | Where-Object { Test-Path (Join-Path $dockerDir $_) })
 $overwrite = $false
 if ($existing.Count -gt 0) {
     Write-Host "these exist: $($existing -join ', ')"
@@ -50,7 +54,7 @@ function Confirm-Write([string]$name) {
 
 # utf-8 without BOM: a BOM would become part of the first variable name
 function Save-EnvFile([string]$name, [string]$content) {
-    [IO.File]::WriteAllText((Join-Path $PSScriptRoot $name), ($content -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
+    [IO.File]::WriteAllText((Join-Path $dockerDir $name), ($content -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
     Write-Host "written  $name"
 }
 
