@@ -162,8 +162,8 @@ COPY python/src/webapps/ ./python/src/webapps/
 # - node, Claude Code and pwsh come from the features of .devcontainer/dev/devcontainer.json
 FROM base AS dev
 
-# the postgres image compose runs, such as postgres:18: x-postgres-image in docker/compose.yaml, the one place its
-# version is written. the client below takes its major version from it
+# the postgres image compose runs, such as postgres:18@sha256:...: x-postgres-image in docker/compose.yaml, the one
+# place its version is written. the client below takes its major version from it, between postgres: and the digest
 ARG POSTGRES_IMAGE
 
 # the system tools, in one layer:
@@ -172,6 +172,8 @@ ARG POSTGRES_IMAGE
 # - git: the dev container's
 # - psql, pg_dump and pg_restore at the server's major version, from postgresql's package source: debian has only 17
 RUN test -n "$POSTGRES_IMAGE" || { echo "build arg POSTGRES_IMAGE missing: build through compose"; exit 1; } \
+    && postgres_major="${POSTGRES_IMAGE#postgres:}" \
+    && postgres_major="${postgres_major%%@*}" \
     && apt-get update \
     && apt-get install -y --no-install-recommends libatomic1 curl ca-certificates git \
     && install -d /usr/share/postgresql-common/pgdg \
@@ -180,7 +182,7 @@ RUN test -n "$POSTGRES_IMAGE" || { echo "build arg POSTGRES_IMAGE missing: build
     && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" \
         > /etc/apt/sources.list.d/pgdg.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends "postgresql-client-${POSTGRES_IMAGE#postgres:}" \
+    && apt-get install -y --no-install-recommends "postgresql-client-${postgres_major}" \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=venv-airflow-pytest /opt/venvs/airflow /opt/venvs/airflow

@@ -19,7 +19,9 @@ x-postgres-user: &postgres_user ${POSTGRES_USER}
 x-postgres-password: &postgres_password ${POSTGRES_PASSWORD}
 
 # the postgres image, its version written only here: the dev image installs the client of its major (docker/Dockerfile)
-x-postgres-image: &postgres_image postgres:18
+# - by digest, the multi-platform index: 18.7 when pinned. a minor release within 18 keeps the data files, a new major
+#   does not (pg_upgrade or a dump)
+x-postgres-image: &postgres_image postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
 
 # the config every airflow component shares
 x-airflow-env: &airflow_env
