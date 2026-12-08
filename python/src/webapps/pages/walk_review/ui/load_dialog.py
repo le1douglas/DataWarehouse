@@ -26,7 +26,6 @@ class LoadDialog(ui.dialog):
     - persistent: Escape and a click outside do not close it, so nothing is edited or submitted while the load runs
     - one for the page, opened again with another submission each time
     - the steps read from the submission while open, drawn again only when they changed
-    - a spinner alone until the first steps, a moment after the load starts
     - a load not published: closed by the page, which shows why
     - a published one: stays open with the load's state in words and Done (on_done), as the walk's csv is emptied
     """
@@ -72,9 +71,6 @@ class LoadDialog(ui.dialog):
 
     @ui.refreshable_method
     def _draw_steps(self) -> None:
-        if not self._steps:
-            ui.spinner(size="lg")
-            return
         for step in self._steps:
             with ui.row().classes("items-center no-wrap"):
                 if step.status == "running":

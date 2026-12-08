@@ -21,7 +21,7 @@ from webapps.core.journal_entry.to_old_journal_entries import write_old_journal_
 from webapps.core.walk.walk import Walk
 from webapps.core.warehouse import load_dataset
 from webapps.core.warehouse.load_outcome import LoadOutcome, read_load_outcome
-from webapps.core.warehouse.load_step import LoadStep
+from webapps.core.warehouse.load_step import FIRST_LOAD_STEPS, LoadStep
 from webapps.settings import OLD_SUBMIT_DIR, SUBMIT_DIR, TIMEZONE, WALKS, get_always_allow_review
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,8 @@ class Submission:
 
     @property
     def steps(self) -> tuple[LoadStep, ...]:
-        """The load's steps as last read, in order: none until the run is first looked at, such as before start_load.
+        """The load's steps as last read, in order: none before start_load, then FIRST_LOAD_STEPS until the run is
+        first looked at.
 
         - read by whoever shows them, as often as it likes: the submission calls no one when they change
         - kept once the load ends: the steps it ended with
@@ -83,6 +84,7 @@ class Submission:
         """
         if self._walk_name in _running_submissions:
             raise RuntimeError(f"a load of the {self._walk_name} walk runs already")
+        self._steps = FIRST_LOAD_STEPS
         self._load_task = asyncio.create_task(self._load(), name=f"load of {self.target.name}")
         _running_submissions[self._walk_name] = self
         self._load_task.add_done_callback(lambda _: _running_submissions.pop(self._walk_name))

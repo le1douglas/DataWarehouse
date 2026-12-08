@@ -80,3 +80,8 @@ def _read_step_status(states: list[str | None]) -> LoadStepStatus:
     if all(state is None for state in states):
         return "pending"
     return "running"
+
+
+# the steps of a load just started, before its run is first looked at: waiting for its turn, the others pending
+# - after _read_step_status, which it runs as the module loads
+FIRST_LOAD_STEPS = read_load_steps(_QUEUED_RUN_STATE, {})
