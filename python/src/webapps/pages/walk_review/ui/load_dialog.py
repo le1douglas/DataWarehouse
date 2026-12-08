@@ -11,6 +11,8 @@ from webapps.core.warehouse.load_step import LoadStep
 # seconds between two reads of the submission's steps: Airflow is looked at less often (load_dataset.POLL_INTERVAL),
 # so a change shows soon after it is read
 _READ_INTERVAL = 0.5
+# the replaced rows of a published load: the warn status of a cell's tooltip, its color and its ⚠ (failure_tooltip.py)
+_REPLACED_CLASSES = "font-medium text-orange-9"
 # each status of a step, but running: its icon and its color. a running step has a spinner
 _STATUS_ICONS = {
     "pending": ("radio_button_unchecked", "grey"),
@@ -27,7 +29,8 @@ class LoadDialog(ui.dialog):
     - one for the page, opened again with another submission each time
     - the steps read from the submission while open, drawn again only when they changed
     - a load not published: closed by the page, which shows why
-    - a published one: stays open with the load's state in words and Done (on_done), as the walk's csv is emptied
+    - a published one: stays open with Published, its replaced rows when there are any, and Done (on_done), as the
+      walk's csv is emptied
     """
 
     def __init__(self, on_done: Callable[[], None]) -> None:
@@ -37,10 +40,11 @@ class LoadDialog(ui.dialog):
         self._steps: tuple[LoadStep, ...] = ()
         with self, ui.card():
             self._message = ui.label().classes("text-lg")
-            self._draw_steps()
             self._wait_note = ui.label("this may take up to a minute").classes("text-grey")
+            self._draw_steps()
             with ui.column().classes("w-full") as self._published_box:
-                self._headline = ui.label()
+                ui.label("Load published to silver")
+                self._replaced = ui.label().classes(_REPLACED_CLASSES)
                 with ui.row().classes("w-full justify-end"):
                     ui.button("Done", icon="done", on_click=on_done).props("autofocus")
         self._timer = ui.timer(_READ_INTERVAL, self._read_steps, active=False)
@@ -55,12 +59,13 @@ class LoadDialog(ui.dialog):
         self._read_steps()
         self.open()
 
-    def show_published(self, headline: str) -> None:
-        """The load's end, when published: its last steps, its state in words and Done."""
+    def show_published(self, replaced_rows: int) -> None:
+        """The load's end, when published: its last steps, how many rows it replaced when any, and Done."""
         self._read_steps()
         self._message.set_text(f"Submitted {self._submission.target.name}")
         self._wait_note.set_visibility(False)
-        self._headline.set_text(headline)
+        self._replaced.set_text(f"⚠ {replaced_rows} {'row' if replaced_rows == 1 else 'rows'} replaced")
+        self._replaced.set_visibility(replaced_rows > 0)
         self._published_box.set_visibility(True)
 
     def _read_steps(self) -> None:

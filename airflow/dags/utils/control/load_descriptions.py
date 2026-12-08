@@ -2,6 +2,8 @@
 # - imported as utils.control.load_descriptions: the dags folder is on the python path
 # - read from what audit's tests left: the ctl_failures views
 # - only reads: utils.control.ctl_loads writes the description with its state
+# - read_audit_results also gives the load's report its replaced_rows (utils.failures_feedback.failures_report): one
+#   query for both
 import psycopg
 from psycopg.rows import dict_row
 
@@ -10,13 +12,21 @@ from utils.database import read_query
 # the queries, in sql/ next to this file
 _AUDIT_RESULTS = read_query(__file__, "audit_results")
 
-# each state's description: a query of what its step left, and the words it fills
+
+def read_audit_results(connection: psycopg.Connection, load_id: str) -> dict[str, int]:
+    # what audit's tests found in the load, as counts (sql/audit_results.sql): warnings, tests, failing_rows,
+    # file_failures, replaced_rows
+    # - always one row: every count 0 when no test ran
+    return connection.cursor(row_factory=dict_row).execute(_AUDIT_RESULTS, {"load_id": load_id}).fetchone()
+
+
+# each state's description: what reads its step's results, and the words it fills
 # - published: what audit found, silver takes staging's rows unchanged
-# - failed has no query: what broke is in the publish task's log
+# - failed reads nothing: what broke is in the publish task's log
 _DESCRIPTIONS = {
-    "accepted": (_AUDIT_RESULTS, "Passed the data tests, {warnings} warnings"),
-    "refused": (_AUDIT_RESULTS, "{tests} data tests failed on {failing_rows} rows, {file_failures} file failures"),
-    "published": (_AUDIT_RESULTS, "Load published to silver, {replaced_rows} replaced older ones"),
+    "accepted": (read_audit_results, "Passed the data tests, {warnings} warnings"),
+    "refused": (read_audit_results, "{tests} data tests failed on {failing_rows} rows, {file_failures} file failures"),
+    "published": (read_audit_results, "Load published to silver, {replaced_rows} replaced older ones"),
     "failed": (None, "Publishing failed: check silver before sending the file again"),
 }
 
@@ -25,12 +35,12 @@ def describe(connection: psycopg.Connection, load_id: str, state: str) -> str | 
     # the state in words, from what audit's tests left in the ctl_failures views
     # - none when the query finds nothing
     # - in a savepoint: a query that breaks leaves no description, never an unwritten state
-    query, words = _DESCRIPTIONS[state]
-    if query is None:
+    read_results, words = _DESCRIPTIONS[state]
+    if read_results is None:
         return words
     try:
         with connection.transaction():
-            found = connection.cursor(row_factory=dict_row).execute(query, {"load_id": load_id}).fetchone()
+            found = read_results(connection, load_id)
     except psycopg.Error as error:
         print(f"load {load_id}: no description for {state}: {error}")
         return None

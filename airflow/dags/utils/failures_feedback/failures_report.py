@@ -8,6 +8,7 @@ from typing import Any, TypedDict
 
 from psycopg.rows import dict_row
 
+from utils.control.load_descriptions import read_audit_results
 from utils.database import connect, read_query
 from utils.failures_feedback.lineage import get_field_cells, read_staging_lineage, split_field
 
@@ -56,6 +57,9 @@ class FailuresReport(TypedDict):
     dataset: str
     state: str
     state_description: str | None
+    # the load's rows that replace a silver row with the same unique_key: the count state_description gives too, from
+    # the same query (read_audit_results). 0 when no test ran
+    replaced_rows: int
     # when the state was written to ctl_loads, iso 8601 with its offset: text, as json has no time type
     recorded_at: str
     failures_load: list[LoadFailure]
@@ -106,6 +110,7 @@ def make_report(load_id: str) -> FailuresReport:
         load = cursor.execute(_LOAD_STATE, parameters).fetchone()
         load_failures = cursor.execute(_FAILURES_LOAD, parameters).fetchall()
         row_failures = cursor.execute(_FAILURES_ROWS, parameters).fetchall()
+        audit_results = read_audit_results(connection, load_id)
     if load is None:
         raise RuntimeError(f"load {load_id}: not in ctl_loads, nothing to report")
 
@@ -119,6 +124,7 @@ def make_report(load_id: str) -> FailuresReport:
         dataset=load["dataset"],
         state=load["state"],
         state_description=load["state_description"],
+        replaced_rows=audit_results["replaced_rows"],
         recorded_at=load["recorded_at"].isoformat(),
         failures_load=[_make_load_failure(failure) for failure in load_failures],
         failures_rows=_group_by_record(row_failures, lineage),

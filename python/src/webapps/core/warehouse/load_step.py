@@ -28,12 +28,12 @@ _QUEUED_RUN_STATE = "queued"
 # - accepted and published with their builds: the step is done once its ctl_loads state is written
 # - report_failures: it reads what the load ended with, once every task that ends it has run
 _STEP_TASK_IDS = {
-    "Storing the file in bronze": ("make_load_id", "ingest"),
-    "Testing the load": ("audit", "accepted"),
-    "Publishing to silver and gold": ("publish", "published"),
-    "Reading the report": ("report_failures",),
+    "Uploading to database": ("make_load_id", "ingest"),
+    "Running Tests": ("audit", "accepted"),
+    "Publishing for reports": ("publish", "published"),
+    "Reading the upload result": ("report_failures",),
 }
-_WAIT_DESCRIPTION = "Waiting for its turn"
+_WAIT_DESCRIPTION = "In queue for upload"
 # the task states that end a task without running it: a task before it failed
 _NOT_RUN_STATES = ("upstream_failed", "skipped", "removed")
 

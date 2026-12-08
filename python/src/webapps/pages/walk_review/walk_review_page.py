@@ -77,7 +77,7 @@ def draw_walk_review_page(name: str) -> None:
         if load_dialog.is_deleted:
             return
         if outcome.is_published:
-            load_dialog.show_published(outcome.headline)
+            load_dialog.show_published(outcome.replaced_rows)
             return
         load_dialog.close()
         if not outcome.is_reported:

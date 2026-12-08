@@ -15,6 +15,7 @@ class LoadOutcome:
     - headline: the load's state in words, or why there is no report
     - is_reported: false when there is no report, such as Airflow not reached: headline says why, no failures
     - is_published: the load reached silver and gold
+    - replaced_rows: the load's rows that replace a row of silver with the same key
     - failures_load: the failures of the file as a whole
     - failures_rows: the failures of its rows
     """
@@ -22,6 +23,7 @@ class LoadOutcome:
     headline: str
     is_reported: bool = True
     is_published: bool = False
+    replaced_rows: int = 0
     failures_load: list[FailuresFeedbackLoad] = field(default_factory=list)
     failures_rows: list[FailuresFeedbackRow] = field(default_factory=list)
 
@@ -33,6 +35,8 @@ def read_load_outcome(report: dict) -> LoadOutcome:
     return LoadOutcome(
         headline=headline,
         is_published=load_dataset.is_published(report),
+        # 0 when missing: the report of a load that ran while Airflow had no replaced_rows yet
+        replaced_rows=report.get("replaced_rows", 0),
         failures_load=read_failures_feedback_load(report),
         failures_rows=read_failures_feedback_rows(report),
     )
