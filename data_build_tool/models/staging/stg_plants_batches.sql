@@ -4,11 +4,11 @@
 -- - dates from dd/mm/yyyy to yyyy-mm-dd
 -- anything else fails a data test
 with
-    -- the open load only (landed or accepted): there is at most one, so every data test judges it alone
-    select_open_load as (
+    -- the load airflow names only, so every data test judges it alone
+    select_load as (
         select *
         from {{ source("dw_bronze", "brnz_plants_batches") }}
-        where load_id in ({{ loads_in_state(["landed", "accepted"]) }})
+        where {{ is_selected_load() }}
     ),
 
     -- empty means null
@@ -22,7 +22,7 @@ with
             nullif(date_flower_start, '') as date_flower_start,
             nullif(date_flower_end, '') as date_flower_end,
             nullif(plants_number, '') as plants_number
-        from select_open_load
+        from select_load
     ),
 
     -- PP000366 and PP-000366 both become PP-000366. any other shape fails its format test

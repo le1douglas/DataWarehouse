@@ -1,0 +1,20 @@
+-- one row per file ingest refused (airflow/dags/utils/ingestion/ingest_file.py): a bad path, a duplicate, not
+-- parsable, a header that does not match bronze
+-- - no dbt build saw it, so not on ctl_failures: the reason is in ctl_loads, written by ingest
+-- - the load columns have the names they have in ctl_failures__rows and ctl_failures__load
+with
+loads as (select * from {{ source("dw_control", "ctl_loads") }})
+
+select
+    loads.load_id as load_id,
+    loads.state as load_state,
+    loads.state_description as load_state_description,
+    loads.uri as load_uri,
+    loads.recorded_at as load_recorded_at,
+    loads.dataset as dataset
+
+from loads
+-- the load's only row: no state follows it
+where loads.state = 'refused_at_ingest'
+-- the latest first: 5 is load_recorded_at
+order by 5 desc

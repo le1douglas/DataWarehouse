@@ -15,9 +15,10 @@ dialect = postgres
 runaway_limit = 10
 max_line_length = 120
 indent_unit = space
-# not in dbt Labs' config: joins use using, not on
-# - using merges the join keys, so a select * after a join has each key once
-exclude_rules = structure.using
+# not in dbt Labs' config:
+# - joins use using, not on: using merges the join keys, so a select * after a join has each key once
+# - a model's final select names every column with as, even unchanged (docs/CODING_STANDARDS.md)
+exclude_rules = structure.using, aliasing.self_alias.column
 
 [sqlfluff:templater:dbt]
 project_dir = data_build_tool

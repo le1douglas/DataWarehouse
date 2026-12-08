@@ -6,6 +6,7 @@ from nicegui import ui
 class ConfirmDialog(ui.dialog):
     """Cancel, or the answer that loses something, such as Delete or Discard.
 
+    - under the question, that the answer cannot be undone
     - Enter answers, as the focus starts on the answer. Escape or a click outside cancels
     - one for the page, asked again with another question each time
     """
@@ -14,6 +15,7 @@ class ConfirmDialog(ui.dialog):
         super().__init__()
         with self, ui.card():
             self._question = ui.label()
+            ui.label("This action cannot be undone").classes("text-caption text-grey-7")
             with ui.row().classes("w-full justify-end"):
                 ui.button("Cancel", on_click=self.close).props("flat")
                 self._answer = ui.button(color="negative", on_click=lambda: self.submit(True)).props("autofocus")

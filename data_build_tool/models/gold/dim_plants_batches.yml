@@ -1,7 +1,7 @@
 models:
   - name: dim_plants_batches
     description: The plants batches, one row per pp_number, with a key to its room and its planned timeline.
-    # keys, constraints only through refresh_metadata:
+    # keys, constraints when their tests pass in a build:
     # - primary key: pp_number
     # - row_id unique, to trace a row back to silver
     data_tests:

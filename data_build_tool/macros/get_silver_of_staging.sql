@@ -1,6 +1,6 @@
 {#
     the silver of a staging model (stg_<dataset> gives slvr_<dataset>): its graph node, relation and unique_key
-    - relation is none until silver's table exists
+    - silver's table must exist: a load audited before the setup build stops here, and is refused
     - unique_key is always a list
     - none while dbt parses, since the graph is empty
 #}
@@ -22,6 +22,16 @@
         }}
     {% endif %}
 
+    {% set relation = adapter.get_relation(node.database, node.schema, node.alias) %}
+
+    {% if relation is none %}
+        {{
+            exceptions.raise_compiler_error(
+                model.identifier ~ ": " ~ silver_name ~ " does not exist: run the setup build first"
+            )
+        }}
+    {% endif %}
+
     {# unique_key is a list, or a single column name #}
     {% set unique_key = node.config.unique_key %}
 
@@ -29,7 +39,7 @@
         return(
             {
                 "node": node,
-                "relation": adapter.get_relation(node.database, node.schema, node.alias),
+                "relation": relation,
                 "unique_key": [unique_key] if unique_key is string else unique_key,
             }
         )

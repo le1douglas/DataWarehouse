@@ -1,9 +1,9 @@
--- runs on the postgres container's first start, on an empty volume
+-- run by postgres-init (docker/compose.yaml) on every up, so it must stay safe to run again: if not exists throughout
 -- by hand: psql -v ON_ERROR_STOP=1 -f postgres/01_create_schemas_and_tables.sql
 -- from an editor's SQL tab, a failure leaves the transaction open: run ROLLBACK
 --
 -- creates only what dbt does not:
--- - dw_bronze and its tables, which meltano loads into
+-- - dw_bronze and its tables, which the load dag ingests into (airflow/dags/utils/ingestion/ingest_file.py)
 -- - dw_control
 -- dbt creates the other schemas and the staging views in dw_bronze
 
@@ -12,38 +12,50 @@ BEGIN;
 -- run by hand, it would otherwise create the schemas in whatever database it is connected to
 DO $$
 BEGIN
-    IF current_database() <> 'DataWarehouse' THEN
-        RAISE EXCEPTION 'Wrong database: connected to %, expected DataWarehouse', current_database();
+    IF current_database() <> 'data_warehouse' THEN
+        RAISE EXCEPTION 'Wrong database: connected to %, expected data_warehouse', current_database();
     END IF;
 END $$;
 
 CREATE SCHEMA IF NOT EXISTS dw_bronze;
 
--- the data as the source sent it:
--- - all text and nullable: every rule is a dbt data test, which reports the row instead of failing the insert
--- - row_id is set here, since meltano does not send it
--- - load_id has no default, so a run without MELTANO_RUN_ID fails (meltano/meltano.yml)
-CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
+-- the load metadata columns (docs/GLOSSARY.md): every bronze table inherits them, the source never sends them
+-- - the same list as LOAD_METADATA_COLUMNS (airflow/dags/utils/database.py) and the load_metadata_columns var
+--   (data_build_tool/dbt_project.yml)
+-- - row_id is set here, since the file does not send it
+-- - load_id and load_record_number have no default: ingest writes the load dag's load_id and each row's place in
+--   the file
+-- - a bronze table gets the columns first, with their defaults and not null, but not the primary key: it declares
+--   its own
+-- - no rows of its own: a select from it reads these columns of every bronze table
+-- - never dropped: the drop would need cascade, which drops every bronze table with it
+CREATE TABLE IF NOT EXISTS dw_bronze.brnz_load_metadata_columns (
     row_id UUID NOT NULL DEFAULT uuidv7(),
     load_id UUID NOT NULL,
+    load_record_number INTEGER NOT NULL
+);
+
+
+-- the data as the source sent it:
+-- - all text and nullable: every rule is a dbt data test, which reports the row instead of failing the insert
+-- - the load metadata columns from brnz_load_metadata_columns
+CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
     date_time TEXT,
+    reading_status TEXT,
     device TEXT,
+    room TEXT,
+    bench TEXT,
     spot TEXT,
     ml TEXT,
     ec TEXT,
     ph TEXT,
     temperature TEXT,
-    room TEXT,
-    bench TEXT,
     remarks TEXT,
-    reading_status TEXT,
     CONSTRAINT pk_brnz_journal_entries PRIMARY KEY (row_id)
-);
+) INHERITS (dw_bronze.brnz_load_metadata_columns);
 
 
 CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
-    row_id UUID NOT NULL DEFAULT uuidv7(),
-    load_id UUID NOT NULL,
     room TEXT,
     strain TEXT,
     pp_number TEXT,
@@ -52,21 +64,34 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
     date_flower_end TEXT,
     plants_number TEXT,
     CONSTRAINT pk_brnz_plants_batches PRIMARY KEY (row_id)
-);
+) INHERITS (dw_bronze.brnz_load_metadata_columns);
 
 
 CREATE SCHEMA IF NOT EXISTS dw_control;
 
--- the current state of each load (landed, accepted or refused, published or failed):
--- - written only by airflow (load_datasets.py), read by dbt
--- - no history: airflow's run history and bronze keep it
--- - no constraints: airflow inserts each load_id once
--- - source is the dataset
+-- one row per state a load reaches (landed, accepted or refused, published or failed), append only:
+-- - refused_at_ingest instead of landed: a file ingest refused, its only row, no rows in bronze
+-- - its current state is its latest row
+-- - written only by airflow (load_dataset.py): a load's dbt build gets the load_id from airflow, never reads it
+-- - read by the ctl_failures views (data_build_tool/models/control), to name the load of each failure
+-- - primary key (load_id, state): a load reaches each state once. airflow writes a state only after the one before it
+--   (airflow/dags/utils/control/ctl_loads.py), the key also stops a task run twice at once
+-- - dataset, uri, content_hash: the same on every row of a load
+-- - dataset: the dataset the load belongs to, as in brnz_<dataset>
+-- - uri: where the load came from, such as file:///user_files/webapps/...
+-- - content_hash: the sha256 of what arrived, such as a file's bytes. null for a bad path: no file to hash
+-- - state_description: the state in words, for people, such as 40 rows stored in bronze, or why ingest refused the
+--   file (a bad path, a duplicate, not parsable, a header that does not match bronze). null when nothing was found
+--   to describe it. an audit's failures in detail are in the ctl_failures views
 CREATE TABLE IF NOT EXISTS dw_control.ctl_loads (
     load_id UUID NOT NULL,
-    source TEXT NOT NULL,
+    dataset TEXT NOT NULL,
     state TEXT NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    uri TEXT,
+    content_hash TEXT,
+    state_description TEXT,
+    CONSTRAINT pk_ctl_loads PRIMARY KEY (load_id, state)
 );
 
 

@@ -2,7 +2,7 @@
 // open with "Dev Containers: Reopen in Container"
 {
   "name": "dev",
-  // relative to this file. compose.dev.yaml sets the project name, the mounts and the env vars
+  // relative to this file. compose.yaml holds the service, compose.dev.yaml sets the project name and dev's dbt packages
   "dockerComposeFile": ["../../docker/compose.yaml", "../../docker/compose.dev.yaml"],
   "service": "dev",
   // only this service, and postgres through depends_on
@@ -35,7 +35,7 @@
         "sqlfluff.vscode-sqlfluff",
         // the entity relationship diagram of the dbt models
         "datnguye.dbterd-vscode",
-        // meltano.yml
+        // compose files and dbt's yml
         "redhat.vscode-yaml",
         // the database in a sidebar. backup and restore use the dev stage's pg_dump and pg_restore
         "cweijan.vscode-postgresql-client2",
@@ -69,19 +69,16 @@
         "[python]": {
           "editor.defaultFormatter": "charliermarsh.ruff"
         },
-        // the sqlfluff of docker/pipeline/requirements-tools.txt, the formatter of the dbt sql instead of dbt Power User
+        // the sqlfluff of docker/pipeline/requirements-sqlfluff.txt, in the dbt venv: the formatter of the dbt sql instead of
+        // dbt Power User
         // - executeInTerminal: the extension formats with the dbt templater only this way (experimental)
         // - lint on save, not on type: the dbt templater compiles the model against the database on every run
-        "sqlfluff.executablePath": "/opt/venvs/tools/bin/sqlfluff",
+        "sqlfluff.executablePath": "/opt/venvs/dbt/bin/sqlfluff",
         "sqlfluff.experimental.format.executeInTerminal": true,
         "sqlfluff.linter.run": "onSave",
         "sqlfluff.linter.diagnosticSeverity": "hint",
         "[jinja-sql]": {
           "editor.defaultFormatter": "sqlfluff.vscode-sqlfluff"
-        },
-        // meltano.yml's schema, at the version in requirements-meltano.txt: change both together
-        "yaml.schemas": {
-          "https://raw.githubusercontent.com/meltano/meltano/v4.4.1/src/meltano/schemas/meltano.schema.json": "meltano/meltano.yml"
         }
       }
     }

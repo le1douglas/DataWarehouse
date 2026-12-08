@@ -13,4 +13,14 @@ line-length = 120
 
 [tool.ruff.lint]
 # E, W: style errors and warnings. F: unused imports and variables, undefined names. I: import order
-select = ["E", "W", "F", "I"]
+# TID251: a banned import (banned-api below)
+select = ["E", "W", "F", "I", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# the web apps' behaviour, in core/, is kept apart from how it is shown: NiceGUI anywhere but core/
+# (per-file-ignores)
+"nicegui".msg = "no NiceGUI in the web apps' core/: keep it free of the UI"
+
+[tool.ruff.lint.per-file-ignores]
+# !: every file but these
+"!python/src/webapps/core/**" = ["TID251"]

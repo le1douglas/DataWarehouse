@@ -307,6 +307,8 @@ Two files in `.githooks/`, committed so everyone gets them. Make them executable
 .githooks/* text eol=lf
 ```
 
+Every other text file is on LF too (`* text=auto eol=lf`), whatever `core.autocrlf` says: only `*.cmd` files are checked out with CRLF.
+
 | Hook | Blocks |
 | --- | --- |
 | `pre-commit` | Direct commits on `main` or `dev`; finishing a conflicted merge into a `feature-*` or `hotfix-*` branch |

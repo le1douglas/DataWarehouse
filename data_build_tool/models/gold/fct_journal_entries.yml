@@ -1,14 +1,14 @@
 models:
   - name: fct_journal_entries
-    description: The journal entries, one row per position taken or skipped, with a key to each dimension and the
-                measures. Filter on reading_status, as a skipped or unreliable row has null measures.
-    # keys, constraints only through refresh_metadata:
-    # - primary key: the business key. a position has one entry per day (staging), so it holds after truncation
+    description: The journal entries, one row per position per day, taken or skipped, with a key to each dimension
+                and the measures. Filter on reading_status, as a skipped or unreliable row has null measures.
+    # keys, constraints when their tests pass in a build:
+    # - primary key: the business key, silver's unique_key. untouched by the truncation of date_time
     # - row_id unique, to trace a row back to silver
     data_tests:
       - dbt_constraints.primary_key:
           arguments:
-            column_names: [date_time, absolute_position]
+            column_names: [local_date, absolute_position]
     columns:
       - name: row_id
         data_type: uuid
@@ -18,6 +18,14 @@ models:
       - name: date_time
         data_type: timestamptz(0)
         description: When the journal entry was measured, or its room skipped, truncated to the second.
+      - name: local_date
+        data_type: date
+        description: The day of the journal entry as the source wrote it, in the source's own zone. Not always
+                    date_time's day in Europe/Amsterdam.
+      - name: reading_status
+        data_type: text
+        description: measured; unreliable (such as a dry probe, ec, ph and
+                    temperature may be null) or skipped (the room was skipped on purpose)
       - name: device
         data_type: text
         description: The device that took the measurement.
@@ -58,7 +66,3 @@ models:
       - name: remarks
         data_type: text
         description: The user's own comment on this reading, such as no runoff. Usually null.
-      - name: reading_status
-        data_type: text
-        description: measured; unreliable (such as a dry probe, ec, ph and
-                    temperature may be null) or skipped (the room was skipped on purpose)

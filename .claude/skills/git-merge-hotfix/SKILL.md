@@ -42,6 +42,6 @@ The guide does not require this step: the hotfix reaches feature branches at the
 
 ## Afterwards: the prod stack
 
-The prod stack is built from the tag, not from `main`, and it needs Docker, which the dev container does not have. Do not touch it: tell the user that, on Windows, they set `RELEASE` in `docker/.env.prod` to the new tag and run `powershell -ExecutionPolicy Bypass -File docker\03_setup_prod.ps1`, which ends with `prod setup done, on <tag>`.
+The prod stack is built from the tag, not from `main`, and it needs Docker, which the dev container does not have. Do not touch it: tell the user that, on Windows, they set `RELEASE` in `docker/.env.prod` to the new tag and double-click `docker\03_setup_prod.cmd` (it names the release and asks y/n), which ends with `prod setup done, on <tag>`.
 
 Finish with a short summary of what changed: branches, commits, tags, and what was pushed.

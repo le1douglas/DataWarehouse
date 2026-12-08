@@ -2,7 +2,7 @@
 -- - a day without readings is a row too, so a missing reading shows
 -- - four positions per room: left and right, up is the drip of one plant, down the drain of 3
 -- - bench and depth never change, so they are left out
--- - staging refuses a second reading of a position on one local day, so any_value() takes the only one
+-- - silver holds one reading per position per local day (its key), so any_value() takes the only one
 -- - each cte returns room, local_date and only its own columns; final joins them onto the spine
 with
 
@@ -38,10 +38,11 @@ dim_rooms as (
 
 find_date_ranges as (
     select
-        (min(journal_entries.date_time) at time zone '{{ var("timezone") }}')::date as first_date,
+        min(journal_entries.local_date) as first_date,
         -- either today or the last date with a reading, whichever is later
+        -- - today in the timezone var: no reading tells the day at the source
         greatest(
-            (max(journal_entries.date_time) at time zone '{{ var("timezone") }}')::date,
+            max(journal_entries.local_date),
             (now() at time zone '{{ var("timezone") }}')::date
         ) as last_date
     from journal_entries
@@ -68,7 +69,7 @@ assign_position as (
     select
         journal_entries.row_id,
         dim_absolute_positions.room,
-        (journal_entries.date_time at time zone '{{ var("timezone") }}')::date as local_date,
+        journal_entries.local_date,
         dim_absolute_positions.horizontal,
         case dim_absolute_positions.vertical
             when 'up' then 'drip'
@@ -191,6 +192,8 @@ generate_drain_ml_per_plant as (
 
 
 -- ratio between a single plant drip_ml and a single plant drain_ml
+-- - numeric(12, 3): any two integer ml fit, up to 2^31 / 3 / 1, 9 digits. was numeric(5, 3), which a typo overflowed
+-- TODO staging refuses implausible ml, then back to numeric(5, 3) (docs/REMINDERS.md)
 generate_drain_percentage as (
     select
         pivot_readings.room,
@@ -200,7 +203,7 @@ generate_drain_percentage as (
             generate_drain_ml_per_plant.{{ horizontal }}_drain_ml_per_plant::numeric
             / nullif(pivot_readings.{{ horizontal }}_drip_ml, 0),
             3
-        )::numeric(5, 3)
+        )::numeric(12, 3)
         as {{ horizontal }}_drain_percentage{{ "," if not loop.last }}
     {% endfor %}
     from pivot_readings

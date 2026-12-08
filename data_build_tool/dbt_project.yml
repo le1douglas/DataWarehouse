@@ -10,14 +10,19 @@ vars:
   timezone: "{{ env_var('TZ') }}"
   # failing rows elementary stores per data test: all of them, not the default 5
   test_sample_row_count: -1
-  # off in every dbt run: gold's key tests run as plain data tests, and no constraint is created
-  # - only the DAG refresh_metadata turns it on, adding every missing key whose test passes
-  # - a rebuilt table loses its keys, and the foreign keys pointing at it, until that DAG runs again
+  # on in every dbt run, the package's default, set here so it shows
+  # - before a build: drops the keys of each gold table it rebuilds, and the foreign keys pointing at it
+  # - after it: adds the key of each test that ran in that build, passed and is missing
+  # - a failed publish leaves keys missing: load_dataset's restore_keys adds them back
   # - nothing in the pipeline relies on the keys: they exist for OpenMetadata, Excel and Power BI
-  dbt_constraints_enabled: false
+  dbt_constraints_enabled: true
   # a value the source did not take on purpose. the same as NOT_AVAILABLE in
-  # python/src/webapps/state/journal_entry_csv.py
+  # python/src/webapps/core/journal_entry/journal_entry_csv.py
   not_available: "n.a"
+  # the load metadata columns (docs/GLOSSARY.md): every bronze table inherits them, the source never sends them
+  # - the same list as dw_bronze.brnz_load_metadata_columns (postgres/01_create_schemas_and_tables.sql) and
+  #   LOAD_METADATA_COLUMNS (airflow/dags/utils/database.py)
+  load_metadata_columns: ["row_id", "load_id", "load_record_number"]
   # below this many ml the probe can be dry: a journal entry may then have no ec, ph and temperature
   # (reading_status unreliable)
   unreliable_reading_max_ml: 300
@@ -28,14 +33,14 @@ test-paths: ["tests"]
 seed-paths: ["seeds"]
 macro-paths: ["macros"]
 
-# dev installs the packages in the dbt-state volume (docker/compose.dev.yaml), prod next to this file, in the image
+# every image has the packages at DBT_PACKAGES_INSTALL_PATH (docker/Dockerfile), dev's too: a change to
+# packages.yml needs an image build
 packages-install-path: "{{ env_var('DBT_PACKAGES_INSTALL_PATH', 'dbt_packages') }}"
 
-# the interactive target and dev's packages, never another role's folder
+# the interactive target only, never another role's folder, nor the image's packages
 # - outside the project, so dbt clean needs --no-clean-project-files-only
 clean-targets:
   - "{{ env_var('DBT_TARGET_PATH', 'target') }}"
-  - "{{ env_var('DBT_PACKAGES_INSTALL_PATH', 'dbt_packages') }}"
 
 models:
   data_build_tool:
@@ -46,7 +51,8 @@ models:
         enforced: true
     silver:
       # - a row replaces the one with the same unique_key (in the model's yml)
-      # - full_refresh off: staging holds only the open load, so a rebuild would lose every published one
+      # - full_refresh off: staging holds one load at most, so a rebuild would lose every published one. only a
+      #   --full-refresh by hand would do it, unsupported: kept as a cheap guard against an irreversible loss
       # - no contract: the types come from staging, and on_schema_change fails the build when they change
       +materialized: incremental
       +incremental_strategy: delete+insert
@@ -64,17 +70,26 @@ models:
       +schema: gold
       +contract:
         enforced: true
+    control:
+      # what failed in each load, read from elementary's tables
+      +materialized: view
+      +schema: control
+      # the columns ctl_failures__rows and ctl_failures__load share, inlined in both: not a relation of its own
+      ctl_failures:
+        +materialized: ephemeral
   elementary:
     +schema: elementary
 
 # reference data kept by hand, with no yml: dbt infers every type
 # - room is text: 1.30 inferred as a number would become 1.3
 # - a seed without room logs a warning that the override is ignored
-# - after a type changes, run dbt seed --full-refresh once
+# - full_refresh on: every build drops and creates each seed, so a changed type needs nothing by hand
+#   - only the setup build builds seeds. the drop cascades to the ref_ views, which it builds again right after
 seeds:
   data_build_tool:
     +schema: seeds
     +column_types: {room: text}
+    +full_refresh: true
 
 # a data test that only warns sets severity: warn in its own config, with a comment saying why
 data_tests:

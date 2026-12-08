@@ -1,9 +1,12 @@
-"""What differs per site and setup, not with the code: changed here, without touching any logic."""
+"""What differs per site and setup, not with the code: changed here, without touching any logic. But the pen and
+always allow review, set in the settings dialog of the home page (get_pen, get_always_allow_review)."""
 
 import os
 from dataclasses import dataclass
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+from nicegui import app
 
 
 @dataclass(frozen=True)
@@ -40,13 +43,65 @@ WALKS = {
 }
 # read here, not from the container's clock, which falls back to UTC silently: an empty or unknown TZ stops the app
 TIMEZONE = ZoneInfo(os.environ["TZ"])
-# the folder of the csvs of the journal entries confirmed, one per walk: journal_entries_<walk>.csv. made when missing
-# - in the work-in-progress volume (WORK_IN_PROGRESS_MOUNT), the app's own subfolder: they outlive the container, and
-#   dev and prod each have their own
-CSV_DIR = Path(os.environ["WORK_IN_PROGRESS_MOUNT"]) / "webapps"
-# the folder the review page exports the csv of a walk to, <yyyy-mm-dd>-<walk>.csv: the app's subfolder of the user
-# files (USER_FILES_DIR in the env file), which the loads read. made when missing
-EXPORT_DIR = Path(os.environ["USER_FILES_MOUNT"]) / "webapps" / "journal_entries"
-# temporary: the folder the same export writes the walk to in the old journal entries format (to_old_journal_entries.py)
-# - next to EXPORT_DIR, in the same user files (USER_FILES_DIR in the env file): dev and prod each have their own
-OLD_EXPORT_DIR = Path(os.environ["USER_FILES_MOUNT"]) / "webapps" / "old_journal_entries"
+# the version the home page shows: RELEASE in the env file, the git tag in prod, dev in dev
+VERSION = os.environ["RELEASE"]
+
+
+def get_work_in_progress_csv_path(walk: str) -> Path:
+    """The csv of the walk's journal entries confirmed, by the walk's name in WALKS. Its folder made when missing.
+
+    - in the work-in-progress volume (WORK_IN_PROGRESS_MOUNT), the app's own subfolder: it outlives the container,
+      and dev and prod each have their own
+    """
+    return Path(os.environ["WORK_IN_PROGRESS_MOUNT"]) / "webapps" / f"journal_entries_{walk}.csv"
+
+
+# the user files (USER_FILES_DIR in the env file), at the same path as in airflow: a load's file_path is relative to it
+USER_FILES_MOUNT = Path(os.environ["USER_FILES_MOUNT"])
+# the folder the review page submits the csv of a walk to, <yyyy-mm-dd>-<walk>.csv: the app's subfolder of the user
+# files, which the loads read. made when missing
+SUBMIT_DIR = USER_FILES_MOUNT / "webapps" / "journal_entries"
+# temporary: the folder the same submission writes the walk to in the old format
+# (core/journal_entry/to_old_journal_entries.py)
+# - next to SUBMIT_DIR, in the same user files (USER_FILES_DIR in the env file): dev and prod each have their own
+OLD_SUBMIT_DIR = USER_FILES_MOUNT / "webapps" / "old_journal_entries"
+# Airflow's REST API, which the review page starts a load through (core/warehouse/load_dataset.py)
+AIRFLOW_API_URL = os.environ["AIRFLOW_API_URL"]
+
+
+
+
+
+# every pen the walk page can use (core/pens), by the value the setting stores → its name in the settings dialog
+PENS = {"one_pen": "OnePen", "mock_pen": "Mock pen"}
+# the pen until the settings dialog sets one
+DEFAULT_PEN = "one_pen"
+# the key of the pen in app.storage.general: one value for every browser, kept across restarts
+PEN_STORAGE_KEY = "pen"
+
+
+def get_pen() -> str:
+    """The pen the walk page uses, a key of PENS, read as it opens: DEFAULT_PEN until the settings dialog sets one."""
+    return app.storage.general.get(PEN_STORAGE_KEY, DEFAULT_PEN)
+
+
+def set_pen(pen: str) -> None:
+    app.storage.general[PEN_STORAGE_KEY] = pen
+
+
+# Review (walk page) and Submit (review page) allowed only once every journal entry of the walk is confirmed, until
+# the settings dialog sets otherwise. True: allowed always, complete walk or not
+# - set True to try out the load report on a test csv: the walk cannot parse its values, such as ml 3.5
+DEFAULT_ALWAYS_ALLOW_REVIEW = False
+# the key of always allow review in app.storage.general, as the pen's
+ALWAYS_ALLOW_REVIEW_STORAGE_KEY = "always_allow_review"
+
+
+def get_always_allow_review() -> bool:
+    """Whether a walk not complete may be reviewed and submitted, read at each check: DEFAULT_ALWAYS_ALLOW_REVIEW until
+    the settings dialog sets it."""
+    return app.storage.general.get(ALWAYS_ALLOW_REVIEW_STORAGE_KEY, DEFAULT_ALWAYS_ALLOW_REVIEW)
+
+
+def set_always_allow_review(always_allow_review: bool) -> None:
+    app.storage.general[ALWAYS_ALLOW_REVIEW_STORAGE_KEY] = always_allow_review

@@ -1,0 +1,3 @@
+# edited by hand. its lock, requirements-dbt.txt, pins every package: compiled by uv, the command in its header
+dbt-core==1.12.8
+dbt-postgres==1.11.0

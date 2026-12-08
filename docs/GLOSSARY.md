@@ -37,7 +37,7 @@ The place in the real world where a journal entry was measured: its room, its be
 _Avoid_: Spot, position, location
 
 **Walk**:
-One pass through a set of rooms, in a fixed order, to measure the journal entries of each: the room open in the drip and drain web app, and every journal entry confirmed on the way. The walk is chosen before the pen is connected, and each walk has its own csv, which holds one pass. There are three:
+One pass through a set of rooms, in a fixed order, to measure the journal entries of each: the room open in the drip and drain web app, and every journal entry confirmed on the way. The walk is chosen before the pen is connected, and each walk has its own csv, which holds one pass. A walk submitted again the same day replaces that day's readings, once the user confirms. There are three:
 - the morning walk and the afternoon walk, through the rooms whose room time is morning or afternoon: 4 journal entries per room, all at bench 4, one at each of its relative positions measured
 - the mother walk, through the two mother rooms: 2 journal entries at each of the 10 benches of a room
 
@@ -68,6 +68,9 @@ _Avoid_: Veg, except in column names
 The stage after the vegetative stage, from the start of flowering until the plants batch is harvested. Only a room whose assigned stage is flowering can hold a plants batch. While a plants batch is flowering, no other batch is planned in its room with the same flowering dates.
 _Avoid_: Bloom
 
+**Local date**:
+The day of a reading as the source wrote it, in the source's own zone. Every day the warehouse counts is this one: one reading per position per local date, the business key of a journal entry, and the plants batch flowering on it. It can differ from the day in Europe/Amsterdam when the source is elsewhere.
+
 **Planned date**:
 A date of a plants batch's timeline, as the grower expects it, not as it happened. The dates a stage really started or ended are not recorded yet.
 _Avoid_: Measured, actual date
@@ -88,7 +91,7 @@ Bronze with its values converted to their types, and whatever a source needs map
 The published result. It changes only when staging passes every data test, and until then keeps its last good version.
 
 **Audit**:
-What failed in every run: which row, which data test, which column, and the message.
+What failed in every run: which row, which data test, which column, and the message. A failure of one row is in `dw_control.ctl_failures__rows`, a failure of the file or of the test itself in `dw_control.ctl_failures__load`, and a file refused before any data test ran in `dw_control.ctl_failures__ingest`.
 
 **Snapshot**:
 The record of every value the rows of one table have had, kept by the warehouse itself: one version per change, in the same shape as the table it records.
@@ -104,12 +107,16 @@ A check on the content of the data that must pass before silver is published.
 _Avoid_: Test on its own, which can also mean a unit or integration test of the code
 
 **Load**:
-One file of one dataset going into the warehouse: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its state is in `dw_control.ctl_loads`.
+One file of one dataset going into the warehouse: it is landed in bronze, judged, and either accepted or refused. Each load has a `load_id`, and its states are in `dw_control.ctl_loads`, one row each: the latest is its current state, in `dw_control.ctl_loads__current`.
 _Avoid_: Upload
 
+**Load metadata columns**:
+The columns bronze adds to every row of every dataset, which the source never sends: `row_id` (the row), `load_id` (its load) and `load_record_number` (its place in the load, as the source sent it: a csv's row, a json array's element). They are filled when the load lands, and every bronze table inherits them from `dw_bronze.brnz_load_metadata_columns`. Nothing to do with OpenMetadata.
+_Avoid_: Generated columns, system columns (Postgres terms for something else), audit columns, load columns
+
 **Refused**:
-What happens to a file that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole file. Bronze keeps it, as the record of what arrived.
+What happens to a file that fails a data test: none of it reaches silver, the user is told each failing row, and it is fixed where it came from. One bad row refuses the whole file. Bronze keeps it, as the record of what arrived. A file ingest cannot take (a path that is not a file in the user files folder, sent before, not parsable, a header that does not match bronze) is refused before bronze, state `refused_at_ingest`: it has a `load_id` and the reason, and no rows (`dw_control.ctl_failures__ingest`).
 _Avoid_: Rejected, flagged
 
 **File failure**:
-A failure of the file as a whole, such as too few rows, with no line to point at.
+A failure of the file as a whole, such as too few rows, with no line to point at (`dw_control.ctl_failures__load`).
