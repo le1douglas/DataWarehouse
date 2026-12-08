@@ -55,13 +55,6 @@ class ReviewGrid(ui.aggrid):
         )
         self.on("cellValueChanged", self._write_value)
 
-    def empty(self) -> None:
-        """No row left: the csv has just been emptied."""
-        self.options["rowData"] = []
-        self.options["context"] = _make_context({}, {}, {})
-        self._tooltip.clear_contents()
-        self.update()
-
     def show_failures(self, failures: list[FailuresFeedbackRow]) -> None:
         """Highlights the failures of the load of the submission, the ones before gone, the grid drawn again from the
         csv.

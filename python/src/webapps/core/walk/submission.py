@@ -7,6 +7,7 @@ of how it is shown.
 - published: the csv is emptied for the walk's next pass. anything else: it stays, to be fixed and submitted again
 - the load is the server's, not the page's: one per walk at a time, found again by a page opened while it runs
   (get_running_submission)
+- the load's steps kept as they come (steps): a page opened while it runs shows where it stands at once
 """
 
 import asyncio
@@ -20,6 +21,7 @@ from webapps.core.journal_entry.to_old_journal_entries import write_old_journal_
 from webapps.core.walk.walk import Walk
 from webapps.core.warehouse import load_dataset
 from webapps.core.warehouse.load_outcome import LoadOutcome, read_load_outcome
+from webapps.core.warehouse.load_step import LoadStep
 from webapps.settings import OLD_SUBMIT_DIR, SUBMIT_DIR, TIMEZONE, WALKS, get_always_allow_review
 
 logger = logging.getLogger(__name__)
@@ -46,6 +48,16 @@ class Submission:
         self.target = SUBMIT_DIR / file_name
         self.old_target = OLD_SUBMIT_DIR / file_name
         self._load_task: asyncio.Task[LoadOutcome] | None = None
+        self._steps: tuple[LoadStep, ...] = ()
+
+    @property
+    def steps(self) -> tuple[LoadStep, ...]:
+        """The load's steps as last read, in order: none until the run is first looked at, such as before start_load.
+
+        - read by whoever shows them, as often as it likes: the submission calls no one when they change
+        - kept once the load ends: the steps it ended with
+        """
+        return self._steps
 
     def is_overwriting(self) -> bool:
         """Whether today's submission of the walk is already there, which writing it overwrites.
@@ -91,7 +103,7 @@ class Submission:
         - its end logged, as the page that shows it may be gone: a warning when there is no report
         """
         try:
-            report = await load_dataset.load_file(DATASET, self.target)
+            report = await load_dataset.load_file(DATASET, self.target, on_steps=self._set_steps)
         except (httpx.HTTPError, TimeoutError) as error:
             logger.warning("%s: not loaded: %r", self.target.name, error)
             return LoadOutcome(headline=f"Not loaded: {error}", is_reported=False)
@@ -105,6 +117,9 @@ class Submission:
         if outcome.is_published:
             self._journal.empty()
         return outcome
+
+    def _set_steps(self, steps: tuple[LoadStep, ...]) -> None:
+        self._steps = steps
 
 
 # the submission of each walk whose load runs, by the walk's name, until the load ends

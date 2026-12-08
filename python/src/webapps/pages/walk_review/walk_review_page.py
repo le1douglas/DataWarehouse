@@ -16,12 +16,13 @@ from webapps.ui.status_bar import StatusBar
 @ui.page("/walk/{name}/review")
 def draw_walk_review_page(name: str) -> None:
     """The csv of the walk of the name as a grid, each value edited in place. Back to the walk page, where
-    the pen is connected again, and Submit: then the load of the submission, its report above the grid. Another name
-    goes back to the home page, a walk not complete to its page (but with always allow review set, settings dialog).
+    the pen is connected again, and Submit: then the load of the submission, in the load dialog. Published, it ends
+    there; otherwise why above the grid. Another name goes back to the home page, a walk not complete to its page (but
+    with always allow review set, settings dialog).
 
     What a submission writes and loads is the Submission's (core/walk/submission.py): the page asks, waits and
     shows. The load is the server's, not the page's: a page opened while it runs shows the load dialog until it ends,
-    then its report, as the page that submitted it."""
+    then how it ended, as the page that submitted it."""
     if name not in WALKS:
         ui.navigate.to("/")
         return
@@ -55,32 +56,34 @@ def draw_walk_review_page(name: str) -> None:
         await show_load(submission)
 
     async def show_load(submission: Submission) -> None:
-        """The load dialog open until the submission's load ends, then what it ended with: its state and its failures
-        of the file in the report box, its failures of the rows in the grid.
+        """The load dialog open until the submission's load ends, then what it ended with.
 
-        - published: the Submission has emptied the csv, so the grid is emptied too, and Submit asked again
-        - anything else: the grid stays, its failures highlighted, to be fixed and submitted again
+        - published: the dialog stays open, its Done back to the home page. the Submission has emptied the csv, so
+          the page has nothing left to show
+        - anything else: the dialog closed, the load's state and its failures of the file in the report box, its
+          failures of the rows in the grid, to be fixed and submitted again
         - no report: the box says why, the grid stays as it is
         - the page closed while it waited, such as before a refresh: nothing drawn, the page opened since shows it
         """
-        load_dialog.show(submission.target.name)
+        load_dialog.show(submission)
         try:
             outcome = await submission.wait_for_load()
-        finally:
+        except BaseException:
             # its elements are deleted with the page: changing one warns, as the page is gone
             if not load_dialog.is_deleted:
                 load_dialog.close()
+            raise
         if load_dialog.is_deleted:
             return
+        if outcome.is_published:
+            load_dialog.show_published(outcome.headline)
+            return
+        load_dialog.close()
         if not outcome.is_reported:
             report_box.show_problem(outcome.headline)
             return
-        report_box.show_report(outcome.is_published, outcome.headline, outcome.failures_load)
-        if outcome.is_published:
-            grid.empty()
-            submit_button.set_enabled(is_submit_allowed(name, journal))
-        else:
-            grid.show_failures(outcome.failures_rows)
+        report_box.show_failures(outcome.headline, outcome.failures_load)
+        grid.show_failures(outcome.failures_rows)
 
     ui.page_title(f"{name.capitalize()} walk: review")
     # the screen's height, so the grid fills what the bar leaves
@@ -96,9 +99,9 @@ def draw_walk_review_page(name: str) -> None:
         submit_button.set_enabled(is_submit_allowed(name, journal))
     # one dialog for the page: a submission that would overwrite one
     confirm_dialog = ConfirmDialog()
-    # one for the page: open while a submission loads
-    load_dialog = LoadDialog()
-    # what the load of the submission ended with: hidden until a submission
+    # one for the page: open while a submission loads, and after it when published
+    load_dialog = LoadDialog(on_done=lambda: ui.navigate.to("/"))
+    # why the load of the submission was not published: hidden until one is not
     report_box = LoadReportBox()
     grid = ReviewGrid(journal).classes("w-full grow")
     # opened while a submission of the walk loads, such as after a refresh or in another tab: waits for it too
