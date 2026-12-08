@@ -2,7 +2,7 @@
 -- - a day without readings is a row too, so a missing reading shows
 -- - four positions per room: left and right, up is the drip of one plant, down the drain of 3
 -- - bench and depth never change, so they are left out
--- - staging refuses a second reading of a position on one local day, so any_value() takes the only one
+-- - silver holds one reading per position per local day (its key), so any_value() takes the only one
 -- - each cte returns room, local_date and only its own columns; final joins them onto the spine
 with
 

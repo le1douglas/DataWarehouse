@@ -1,17 +1,18 @@
 # documentation and the business key only: the columns, types and data tests are in stg_journal_entries.yml
 models:
   - name: slvr_journal_entries
-    description: The published journal entries, one row per position taken or skipped.
+    description: The published journal entries, one row per position per day, taken or skipped.
                 A load is added only when staging passes every data test, and replaces the rows with the same
-                date_time and absolute_position.
+                local_date and absolute_position, a walk of the day done again included.
     config:
       # the business key, declared only here. used by:
       # - delete+insert, to replace rows
       # - the staging uniqueness tests
       # - unique_key_index
-      # - date_time and absolute_position: the rows of a skipped room share one time and one device, so the position
-      #   tells them apart. the device is not in it: two devices at one place and time are the same entry
-      unique_key: [date_time, absolute_position]
+      # - local_date and absolute_position: one reading per position per day, the source's day
+      #   - a second walk of the day replaces the first: the web app asks before it overwrites the day's file
+      #   - date_time is not in it: a walk done again has new times
+      unique_key: [local_date, absolute_position]
     columns:
       - name: date_time
         description: When the journal entry was measured, or its room skipped, with the offset and to the

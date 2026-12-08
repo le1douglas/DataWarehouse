@@ -37,7 +37,7 @@ The place in the real world where a journal entry was measured: its room, its be
 _Avoid_: Spot, position, location
 
 **Walk**:
-One pass through a set of rooms, in a fixed order, to measure the journal entries of each: the room open in the drip and drain web app, and every journal entry confirmed on the way. The walk is chosen before the pen is connected, and each walk has its own csv, which holds one pass. There are three:
+One pass through a set of rooms, in a fixed order, to measure the journal entries of each: the room open in the drip and drain web app, and every journal entry confirmed on the way. The walk is chosen before the pen is connected, and each walk has its own csv, which holds one pass. A walk submitted again the same day replaces that day's readings, once the user confirms. There are three:
 - the morning walk and the afternoon walk, through the rooms whose room time is morning or afternoon: 4 journal entries per room, all at bench 4, one at each of its relative positions measured
 - the mother walk, through the two mother rooms: 2 journal entries at each of the 10 benches of a room
 
@@ -69,7 +69,7 @@ The stage after the vegetative stage, from the start of flowering until the plan
 _Avoid_: Bloom
 
 **Local date**:
-The day of a reading as the source wrote it, in the source's own zone. Every day the warehouse counts is this one: one reading per position per local date, and the plants batch flowering on it. It can differ from the day in Europe/Amsterdam when the source is elsewhere.
+The day of a reading as the source wrote it, in the source's own zone. Every day the warehouse counts is this one: one reading per position per local date, the business key of a journal entry, and the plants batch flowering on it. It can differ from the day in Europe/Amsterdam when the source is elsewhere.
 
 **Planned date**:
 A date of a plants batch's timeline, as the grower expects it, not as it happened. The dates a stage really started or ended are not recorded yet.

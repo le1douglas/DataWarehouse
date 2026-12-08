@@ -34,13 +34,14 @@ def draw_walk_review_page(name: str) -> None:
 
     async def submit() -> None:
         """Writes today's submission of the walk, then loads it. Asks first when today's submission is there: Cancel
-        keeps it.
+        keeps it, Replace overwrites it, and its load replaces the day's readings in the warehouse too.
 
+        - one question for both: the user sees one submission of the day, not a file and a warehouse
         - a load of the walk running, started in another tab: nothing written, the file it reads stays as it is
         """
         submission = Submission(name, journal)
         if submission.is_overwriting() and not await confirm_dialog.ask(
-            f"Overwrite {submission.target}?", "Overwrite", "save"
+            f"The {name} walk was already submitted today. Replace its readings with these?", "Replace", "save"
         ):
             return
         # after the question, as a load may start while it is asked: nothing awaited from here to start_load
