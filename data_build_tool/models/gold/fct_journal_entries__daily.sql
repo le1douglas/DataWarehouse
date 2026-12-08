@@ -1,4 +1,4 @@
--- the growers' daily sheet: one row per flowering room per day, from the first measured day to today
+-- the growers' daily sheet: one row per flowering room per day, from the first measured day to the end of the current week
 -- - a day without readings is a row too, so a missing reading shows
 -- - four positions per room: left and right, up is the drip of one plant, down the drain of 3
 -- - bench and depth never change, so they are left out
@@ -39,12 +39,19 @@ dim_rooms as (
 find_date_ranges as (
     select
         min(journal_entries.local_date) as first_date,
-        -- either today or the last date with a reading, whichever is later
+        -- the sunday of the iso week of today or of the last date with a reading, whichever is later
         -- - today in the timezone var: no reading tells the day at the source
-        greatest(
-            max(journal_entries.local_date),
-            (now() at time zone '{{ var("timezone") }}')::date
-        ) as last_date
+        -- - the rest of the week shows as empty rows, ready to fill
+        (
+            date_trunc(
+                'week',
+                greatest(
+                    max(journal_entries.local_date),
+                    (now() at time zone '{{ var("timezone") }}')::date
+                )
+            )
+            + interval '6 days'
+        )::date as last_date
     from journal_entries
 ),
 

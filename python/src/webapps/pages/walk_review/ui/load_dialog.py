@@ -29,8 +29,8 @@ class LoadDialog(ui.dialog):
     - one for the page, opened again with another submission each time
     - the steps read from the submission while open, drawn again only when they changed
     - a load not published: closed by the page, which shows why
-    - a published one: stays open with Published, its replaced rows when there are any, and Done (on_done), as the
-      walk's csv is emptied
+    - a published one: stays open with Upload successful, its replaced rows when there are any, and Done (on_done), as
+      the walk's csv is emptied
     """
 
     def __init__(self, on_done: Callable[[], None]) -> None:
@@ -43,7 +43,7 @@ class LoadDialog(ui.dialog):
             self._wait_note = ui.label("this may take up to a minute").classes("text-grey")
             self._draw_steps()
             with ui.column().classes("w-full") as self._published_box:
-                ui.label("Load published to silver")
+                ui.label("Upload successful")
                 self._replaced = ui.label().classes(_REPLACED_CLASSES)
                 with ui.row().classes("w-full justify-end"):
                     ui.button("Done", icon="done", on_click=on_done).props("autofocus")
