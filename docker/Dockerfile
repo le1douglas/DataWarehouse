@@ -1,9 +1,13 @@
 # every image of the repo: the pipeline (airflow and dbt), the web apps and the dev container. paths are relative to
 # the repo root, the build context. the stages:
 # - base: python and the env every stage shares
-# - venv-<name>: one venv each, from its own requirements file only, so a change to one rebuilds only its stage
-#   - pip's cache is a cache mount: kept by the builder between builds, never in the image
-#   - the requirements file is a bind mount: read by the install, never in a layer
+# - uv: the installer of every venv, and a tool of the dev container
+# - venv-<name>: one venv each, from its own lock file only, so a change to one rebuilds only its stage
+#   - the lock files: requirements-<name>.txt, every package pinned, compiled by uv from requirements-<name>.in
+#     (the command is in each lock file's header)
+#   - made and filled by uv, mounted for the install only: no pip in the venvs
+#   - uv's cache is a cache mount: kept by the builder between builds, never in the image
+#   - the lock file is a bind mount: read by the install, never in a layer
 # - venv-<name>-pytest: pytest on top of a venv whose code it tests. dev only
 # - venv-dbt-sqlfluff: sqlfluff on top of the dbt venv. dev only
 # - dbt-packages: the dbt packages, from packages.yml and package-lock.yml only
@@ -18,60 +22,79 @@
 #   dependabot proposes each new one (.github/dependabot.yml)
 FROM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170 AS base
 
-# airflow and dbt from any folder, each with the python of its own venv
+# - PATH: airflow and dbt from any folder, each with the python of its own venv
+# - UV_COMPILE_BYTECODE: the .pyc files written at install, as pip did, so airflow and dbt start without compiling
+# - UV_LINK_MODE copy: the cache mount is another file system, where uv's default hard links fail
+# - UV_PYTHON_DOWNLOADS never: every venv on the base image's python, never one uv downloads
 ENV PATH=/opt/venvs/airflow/bin:/opt/venvs/dbt/bin:$PATH \
     AIRFLOW_HOME=/opt/airflow \
     DBT_PROJECT_DIR=/usr/app/data_build_tool \
     DBT_PROFILES_DIR=/usr/app/data_build_tool \
     DBT_PACKAGES_INSTALL_PATH=/opt/dbt-packages \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never
+
+# uv: its binary only, mounted by each install and copied into the dev container
+# - by digest, as the base: dependabot proposes each new one
+FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
 # one venv each: airflow's constraints would otherwise force their versions on dbt
 FROM base AS venv-airflow
-RUN --mount=type=bind,source=docker/pipeline/requirements-airflow.txt,target=/tmp/requirements.txt \
-    --mount=type=cache,target=/root/.cache/pip \
-    python -m venv /opt/venvs/airflow \
-    && /opt/venvs/airflow/bin/pip install -r /tmp/requirements.txt
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    --mount=type=bind,source=docker/pipeline/requirements-airflow.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv venv --python /usr/local/bin/python /opt/venvs/airflow \
+    && uv pip install --python /opt/venvs/airflow/bin/python -r /tmp/requirements.txt
 
 FROM base AS venv-dbt
-RUN --mount=type=bind,source=docker/pipeline/requirements-dbt.txt,target=/tmp/requirements.txt \
-    --mount=type=cache,target=/root/.cache/pip \
-    python -m venv /opt/venvs/dbt \
-    && /opt/venvs/dbt/bin/pip install -r /tmp/requirements.txt
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    --mount=type=bind,source=docker/pipeline/requirements-dbt.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv venv --python /usr/local/bin/python /opt/venvs/dbt \
+    && uv pip install --python /opt/venvs/dbt/bin/python -r /tmp/requirements.txt
 
-# without a pip of its own: the base image's installs into it (--python), so the web apps' image is no bigger than a
-# plain install. pytest goes in the same way
 FROM base AS venv-webapps
-RUN --mount=type=bind,source=docker/webapps/requirements-webapps.txt,target=/tmp/requirements.txt \
-    --mount=type=cache,target=/root/.cache/pip \
-    python -m venv --without-pip /opt/venvs/webapps \
-    && pip --python /opt/venvs/webapps/bin/python install -r /tmp/requirements.txt
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    --mount=type=bind,source=docker/webapps/requirements-webapps.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv venv --python /usr/local/bin/python /opt/venvs/webapps \
+    && uv pip install --python /opt/venvs/webapps/bin/python -r /tmp/requirements.txt
 
 FROM base AS venv-tools
-RUN --mount=type=bind,source=docker/pipeline/requirements-tools.txt,target=/tmp/requirements.txt \
-    --mount=type=cache,target=/root/.cache/pip \
-    python -m venv /opt/venvs/tools \
-    && /opt/venvs/tools/bin/pip install -r /tmp/requirements.txt
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    --mount=type=bind,source=docker/pipeline/requirements-tools.txt,target=/tmp/requirements.txt \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv venv --python /usr/local/bin/python /opt/venvs/tools \
+    && uv pip install --python /opt/venvs/tools/bin/python -r /tmp/requirements.txt
 
 # pytest goes into each venv whose code it tests, so it can import that code: the web apps, and the dags' utils
-# - airflow's constraints pin none of pytest's own libraries, and it moves none of their pins
+# - one lock per venv, compiled against that venv's lock
+# - the venv's lock as constraints: a stale pytest lock fails the build instead of moving the venv's versions
 FROM venv-airflow AS venv-airflow-pytest
-RUN --mount=type=bind,source=docker/pipeline/requirements-pytest.txt,target=/tmp/requirements.txt \
-    --mount=type=cache,target=/root/.cache/pip \
-    /opt/venvs/airflow/bin/pip install -r /tmp/requirements.txt
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    --mount=type=bind,source=docker/pipeline/requirements-pytest-airflow.txt,target=/tmp/requirements.txt \
+    --mount=type=bind,source=docker/pipeline/requirements-airflow.txt,target=/tmp/constraints.txt \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --python /opt/venvs/airflow/bin/python -r /tmp/requirements.txt -c /tmp/constraints.txt
 
 FROM venv-webapps AS venv-webapps-pytest
-RUN --mount=type=bind,source=docker/pipeline/requirements-pytest.txt,target=/tmp/requirements.txt \
-    --mount=type=cache,target=/root/.cache/pip \
-    pip --python /opt/venvs/webapps/bin/python install -r /tmp/requirements.txt
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    --mount=type=bind,source=docker/pipeline/requirements-pytest-webapps.txt,target=/tmp/requirements.txt \
+    --mount=type=bind,source=docker/webapps/requirements-webapps.txt,target=/tmp/constraints.txt \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --python /opt/venvs/webapps/bin/python -r /tmp/requirements.txt -c /tmp/constraints.txt
 
 # sqlfluff in the dbt venv: its dbt templater imports dbt, so it uses this one instead of a second copy
-# - dbt's requirements as constraints: sqlfluff never moves dbt's versions
+# - its lock is compiled against dbt's, and dbt's lock is its constraints: a stale sqlfluff lock fails the build
+#   instead of moving dbt's versions
 FROM venv-dbt AS venv-dbt-sqlfluff
-RUN --mount=type=bind,source=docker/pipeline/requirements-sqlfluff.txt,target=/tmp/requirements.txt \
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    --mount=type=bind,source=docker/pipeline/requirements-sqlfluff.txt,target=/tmp/requirements.txt \
     --mount=type=bind,source=docker/pipeline/requirements-dbt.txt,target=/tmp/constraints.txt \
-    --mount=type=cache,target=/root/.cache/pip \
-    /opt/venvs/dbt/bin/pip install -r /tmp/requirements.txt -c /tmp/constraints.txt
+    --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --python /opt/venvs/dbt/bin/python -r /tmp/requirements.txt -c /tmp/constraints.txt
 
 # the dbt packages, at DBT_PACKAGES_INSTALL_PATH: from packages.yml and package-lock.yml only, so a change to the
 # project does not download them again
@@ -165,6 +188,8 @@ COPY --from=venv-dbt-sqlfluff /opt/venvs/dbt /opt/venvs/dbt
 COPY --from=venv-webapps-pytest /opt/venvs/webapps /opt/venvs/webapps
 COPY --from=venv-tools /opt/venvs/tools /opt/venvs/tools
 COPY --from=dbt-packages /opt/dbt-packages /opt/dbt-packages
+# uv: compiles the requirements files into their lock files, and inspects a venv (uv pip list --python ...)
+COPY --from=uv /uv /uvx /usr/local/bin/
 
 # webapps first, so "python" and "pytest" are the web apps'. each tool still runs with its own venv's python
 ENV PATH=/opt/venvs/webapps/bin:/opt/venvs/tools/bin:$PATH
