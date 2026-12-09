@@ -21,7 +21,7 @@ Not yet followed for a new dataset. Each time it is followed, it is corrected wh
 | 4 | [Bronze table](#4-bronze-table) | Claude | your OK on the column list |
 | 5 | [User files folder](#5-user-files-folder) | Claude | the folder name |
 | 6 | [Reference data](#6-reference-data) | Claude | the content of any new seed |
-| 7 | [Staging](#7-staging) | Claude | the rules and the wording of each message |
+| 7 | [Staging](#7-staging) | Claude | the wording of each message (the rules from intake) |
 | 8 | [Silver](#8-silver) | Claude | the business key (from intake) |
 | 9 | [Gold](#9-gold) | Claude | dimension or fact, precision, what the readers need |
 | 10 | [Build on dev](#10-build-on-dev) | Claude | that no load runs |
@@ -100,7 +100,7 @@ Nothing else knows the dataset yet: `load_dataset` and `get_bronze_columns` list
 
 ## 5. User files folder
 
-Where the files are dropped: one subfolder per source and kind of data, under each environment's user files folder (`plants_batches/`, `webapps/journal_entries/`).
+Where the files are dropped: one subfolder per dataset, named after it, under each environment's user files folder (`plants_batches/`, `journal_entries/`). The one exception, `journal_entries__legacy/`: the same walks in the old format, written by the web app next to its dataset's folder and loaded by nothing.
 
 - `user_files_dev/<folder>/.gitkeep` and `user_files_prod/<folder>/.gitkeep`: git keeps only the folders (`.gitignore`).
 - The comments that list the subfolders: `docker/compose.yaml` (`x-user-files-mount`) and `docker/setup/01_setup_env.ps1` (twice).
@@ -225,10 +225,10 @@ The first real file in `user_files_prod/<folder>/`, then `load_dataset` in prod'
 
 ## Written by the web app
 
-`journal_entries` is written by the drip and drain web app, which adds, on top of steps 1 to 15, a feature of its own (`docs/NICEGUI_STANDARDS.md`, `python/src/webapps/`):
-- the csv's module names its dataset, `DATASET` (`core/journal_entry/journal_entry_csv.py`), and writes its columns in bronze's order, which it reads when it starts through the DAG `get_bronze_columns` (`core/warehouse/bronze_columns.py`).
-- it writes the file to `webapps/<dataset>/` in the user files folder (`settings.py`), and starts `load_dataset` through Airflow's API (`core/warehouse/load_dataset.py`).
-- it shows the failures the load reports, row by row and field by field (`core/warehouse/failures_feedback_*.py`).
+`journal_entries` is written by the drip and drain web app, which adds, on top of steps 1 to 15, a feature of its own (`docs/NICEGUI_STANDARDS.md`, `python/src/journal_entries/`, with the code the web apps share in `python/src/`):
+- the csv's module names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_csv.py`), and writes its columns in bronze's order, which it reads when it starts through the DAG `get_bronze_columns` (`_shared/core/warehouse/bronze_columns.py`).
+- it writes the file to `<dataset>/` in the user files folder (`journal_entries/settings.py`), a folder compose mounts into the web apps' container (`docker/compose.yaml`), and starts `load_dataset` through Airflow's API (`_shared/core/warehouse/load_dataset.py`).
+- it shows the failures the load reports, row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).
 
 ## Not covered yet
 

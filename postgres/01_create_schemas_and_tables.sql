@@ -78,7 +78,7 @@ CREATE SCHEMA IF NOT EXISTS dw_control;
 --   (airflow/dags/utils/control/ctl_loads.py), the key also stops a task run twice at once
 -- - dataset, uri, content_hash: the same on every row of a load
 -- - dataset: the dataset the load belongs to, as in brnz_<dataset>
--- - uri: where the load came from, such as file:///user_files/webapps/...
+-- - uri: where the load came from, such as file:///user_files/journal_entries/...
 -- - content_hash: the sha256 of what arrived, such as a file's bytes. null for a bad path: no file to hash
 -- - state_description: the state in words, for people, such as 40 rows stored in bronze, or why ingest refused the
 --   file (a bad path, a duplicate, not parsable, a header that does not match bronze). null when nothing was found

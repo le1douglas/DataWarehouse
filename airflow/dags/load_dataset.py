@@ -48,7 +48,7 @@ _RECORD_RETRIES = {"retries": 3, "retry_delay": timedelta(seconds=30)}
         "file_path": Param(
             type="string",
             minLength=1,
-            description="relative to the user files folder, such as webapps/journal_entries/2026-12-01-morning.csv",
+            description="relative to the user files folder, such as journal_entries/2026-12-01-morning.csv",
         ),
     },
 )

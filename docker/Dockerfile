@@ -141,7 +141,7 @@ FROM base AS webapps-deps
 COPY --from=venv-webapps /opt/venvs/webapps /opt/venvs/webapps
 
 # - PATH: python is the venv's
-# - PYTHONPATH: the package in python/src runs without being installed, so in dev the mounted code runs
+# - PYTHONPATH: the packages in python/src run without being installed, so in dev the mounted code runs
 # - no __pycache__ in the mounted repo
 ENV PATH=/opt/venvs/webapps/bin:$PATH \
     PYTHONPATH=/usr/app/python/src \
@@ -150,12 +150,12 @@ ENV PATH=/opt/venvs/webapps/bin:$PATH \
 WORKDIR /usr/app
 
 # serves on 0.0.0.0:8080, ui.run's defaults
-ENTRYPOINT ["python", "python/src/webapps/main.py"]
+ENTRYPOINT ["python", "python/src/_shared/main.py"]
 
 # prod's: webapps-deps plus the code
 FROM webapps-deps AS webapps
 
-COPY python/src/webapps/ ./python/src/webapps/
+COPY python/src/ ./python/src/
 
 # dev: the dev container, from the same venv stages as the other images, plus pytest and sqlfluff
 # - not from pipeline-deps: its venvs come from the stages with the dev tools

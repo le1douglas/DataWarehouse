@@ -3,7 +3,8 @@ x-timezone: &timezone Europe/Amsterdam
 
 # each mount path is written only here: the anchor is both the mount target and the env var the code reads
 # - user files: USER_FILES_DIR, the windows folder of every file a person or a program hands on, one subfolder per
-#   source and kind of data: webapps (its exports), plants_batches. the load dag loads from it
+#   dataset: journal_entries (the web app's exports), plants_batches. but journal_entries__legacy, the same walks in
+#   the old format, loaded by nothing. the load dag loads from it
 x-user-files-mount: &user_files_mount /user_files
 # - work in progress: a volume, so a program's unfinished work survives run --rm, and dev and prod each have their own
 x-work-in-progress-mount: &work_in_progress_mount /work_in_progress
@@ -224,15 +225,18 @@ services:
     environment:
       TZ: *timezone
       RELEASE: ${RELEASE} # the version the home page shows: the git tag in prod, dev in dev
-      USER_FILES_MOUNT: *user_files_mount # the review page exports a walk's csv to its subfolder
+      USER_FILES_MOUNT: *user_files_mount # the review page exports a walk's csv to its dataset's folder
       WORK_IN_PROGRESS_MOUNT: *work_in_progress_mount # the csv of each walk, until it is exported
       AIRFLOW_API_URL: http://airflow-api-server:8080/api/v2 # the review page loads an exported walk through it
     volumes:
-      # its own subfolder of the user files only, at the same path as in the whole folder
+      # only the folders of the user files it writes, one per dataset, at the same path as in the whole folder
       # - long form: an anchor cannot go inside the short one's string
       - type: bind
-        source: ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}/webapps
-        target: /user_files/webapps
+        source: ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}/journal_entries
+        target: /user_files/journal_entries
+      - type: bind
+        source: ${USER_FILES_DIR:?set USER_FILES_DIR in the env file}/journal_entries__legacy
+        target: /user_files/journal_entries__legacy
       - type: volume
         source: work-in-progress
         target: *work_in_progress_mount
@@ -240,7 +244,7 @@ services:
     ports:
       - "${NICEGUI_PORT:?set NICEGUI_PORT in the env file}:8080"
     # airflow first: the app reads the bronze columns from it as it starts, and stops when it gets none
-    # (python/src/webapps/core/warehouse/bronze_columns.py)
+    # (python/src/_shared/core/warehouse/bronze_columns.py)
     # - the api server takes the run, the dag-processor reads get_bronze_columns, the scheduler runs it
     # - no postgres: the app reaches the warehouse only through airflow
     depends_on:

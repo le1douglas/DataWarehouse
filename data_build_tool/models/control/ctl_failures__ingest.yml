@@ -14,7 +14,7 @@ models:
                     loaded before, cannot be parsed, or the header does not match dw_bronze.brnz_journal_entries with
                     the missing and extra columns.
       - name: load_uri
-        description: Where the file came from, such as file:///user_files/webapps/journal_entries/2026-12-01-morning.csv.
+        description: Where the file came from, such as file:///user_files/journal_entries/2026-12-01-morning.csv.
                     For a bad path, the path asked for, where no file was.
       - name: load_recorded_at
         description: When ingest refused the file.

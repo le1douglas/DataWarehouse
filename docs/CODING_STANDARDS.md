@@ -4,7 +4,7 @@ How code in this repository is named and written. Domain terms are defined in `d
 
 ## Which rules win
 
-- In `python/src/webapps`, `docs/NICEGUI_STANDARDS.md` is NiceGUI's own standard and is followed as it is: where it and this file disagree, it wins (`logging`, not `print()`). This file adds only what NiceGUI leaves open: names, comments, queries.
+- In `python/src`, the web apps, `docs/NICEGUI_STANDARDS.md` is NiceGUI's own standard and is followed as it is: where it and this file disagree, it wins (`logging`, not `print()`). This file adds only what NiceGUI leaves open: names, comments, queries.
 - Everywhere else this file holds. `docs/NICEGUI_STANDARDS.md` is not edited to fit the project.
 
 ## Naming
@@ -61,4 +61,7 @@ How code in this repository is named and written. Domain terms are defined in `d
 
 ## Webapps
 
-The NiceGUI app in `python/src/webapps`, the home of the data collection programs, an empty page for now.
+The NiceGUI web apps in `python/src`, the data collection programs, one server for all of them (`_shared/main.py`):
+- each web app in a folder of its own, named after it (`journal_entries/`), with its `settings.py`, `core/` and `pages/`.
+- what more than one web app uses in `_shared/`, its `_` so it sorts above the web apps: `main.py`, `settings.py`, `core/`, `ui/`.
+- in every `core/`, the shared one too, the behaviour, no NiceGUI (ruff's `TID251`, `pyproject.toml`); how it is shown in `pages/` and `_shared/ui/`.

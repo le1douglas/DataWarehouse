@@ -20,7 +20,7 @@ from utils.datasets import list_datasets
     # a paused dag queues the webapp's run forever: its start would wait until it gives up
     is_paused_upon_creation=False,
     # a database blip delays the webapp's start, it does not stop it. within its wait, START_TIMEOUT
-    # (python/src/webapps/core/warehouse/bronze_columns.py)
+    # (python/src/_shared/core/warehouse/bronze_columns.py)
     default_args={"retries": 3, "retry_delay": timedelta(seconds=10)},
     tags=["webapps"],
     params={

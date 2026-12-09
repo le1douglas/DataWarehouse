@@ -2,7 +2,7 @@
 *
 !airflow
 !data_build_tool
-!python/src/webapps
+!python/src
 !docker/pipeline/requirements*.txt
 !docker/webapps/requirements-webapps.txt
 
