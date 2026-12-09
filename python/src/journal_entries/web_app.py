@@ -4,7 +4,7 @@
 (pages/walk_review/walk_review_page.py).
 
 - the pages: imported for their @ui.page (noqa: F401)
-- the logs: how each load ended (core/walk/submission.py)
+- the logs: how each load ended (_shared/core/warehouse/submission.py)
 """
 
 from journal_entries.core.journal_entry.journal_entry_csv import DATASET

@@ -5,13 +5,13 @@ from nicegui import events, ui
 
 from _shared.core.warehouse.failures_feedback_cell import read_failures_feedback_cells, read_whole_row_statuses
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
+from _shared.ui.failure_tooltip import FailureTooltip
 from journal_entries.core.journal_entry.journal_entry_csv import (
     EDITABLE_COLUMNS,
     JournalEntryCsv,
     get_csv_columns,
     get_row_absolute_position,
 )
-from journal_entries.pages.walk_review.ui.failure_tooltip import FailureTooltip
 
 # the Quasar classes of a failure, by its status: a cell's stronger than a whole row's
 _CELL_CLASSES = {"fail": "bg-red-3", "warn": "bg-orange-2"}

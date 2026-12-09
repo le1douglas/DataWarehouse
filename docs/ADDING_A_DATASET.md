@@ -105,7 +105,7 @@ Where the files are dropped: a folder named after the dataset, `<dataset>/`, in 
 - `user_files_dev/<dataset>/.gitkeep` and `user_files_prod/<dataset>/.gitkeep`: git keeps only the folders (`.gitignore`).
 - The comments that list the folders: `docker/compose.yaml` (`x-user-files-mount`) and `docker/setup/01_setup_env.ps1` (twice).
 - In the dev container the folder is `/user_files/<dataset>/`: the `file_path` of a load is relative to `/user_files`.
-- A dataset a web app writes: its folder mounted into the webapps container too, see [Written by a web app](#written-by-a-web-app).
+- A dataset a web app writes: nothing more, the webapps container mounts the whole folder, see [Written by a web app](#written-by-a-web-app).
 
 ## 6. Reference data
 
@@ -229,7 +229,7 @@ The first real file in `user_files_prod/<dataset>/`, then `load_dataset` in prod
 A dataset a web app writes, as `journal_entries` by the drip and drain web app, adds the web app's side on top of steps 1 to 15. The folders and their rules are in `docs/CODING_STANDARDS.md` (Web apps), NiceGUI's own in `docs/NICEGUI_STANDARDS.md`; the paths below are from `python/src`:
 - the web app's own folder, `<web app>/`: a new web app is a new folder with its `web_app.py`, which the server finds (`_shared/main.py`).
 - the module that writes the file names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_csv.py`), and the web app lists it in `DATASETS` (`<web app>/web_app.py`): the server reads its bronze columns as it starts, through the DAG `get_bronze_columns` (`_shared/core/warehouse/bronze_columns.py`), and the file is written in bronze's order.
-- the file goes to the dataset's user files folder, `USER_FILES_MOUNT / "<dataset>"` (`<web app>/settings.py`), which the webapps container mounts (`docker/compose.yaml`, the `webapps` service's `volumes`, one bind per folder).
+- the file goes to the dataset's user files folder, `USER_FILES_MOUNT / "<dataset>"` (`<web app>/settings.py`), made when missing: the webapps container mounts the whole user files folder (`docker/compose.yaml`, the `webapps` service's `volumes`), so nothing there changes.
 - the load is started through Airflow's API (`_shared/core/warehouse/load_dataset.py`), and the failures it reports shown row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).
 
 ## Not covered yet

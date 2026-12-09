@@ -1,12 +1,12 @@
-"""The load dialog of the review page: over the page while Airflow loads a walk's submission, each step of the load as
-it goes, and, when the load is published, its end."""
+"""The load dialog of a page that submits a file: over the page while Airflow loads the submission, each step of the
+load as it goes, and, when the load is published, its end."""
 
 from collections.abc import Callable
 
 from nicegui import ui
 
 from _shared.core.warehouse.load_step import LoadStep
-from journal_entries.core.walk.submission import Submission
+from _shared.core.warehouse.submission import Submission
 
 # seconds between two reads of the submission's steps: Airflow is looked at less often (load_dataset.POLL_INTERVAL),
 # so a change shows soon after it is read
@@ -29,8 +29,8 @@ class LoadDialog(ui.dialog):
     - one for the page, opened again with another submission each time
     - the steps read from the submission while open, drawn again only when they changed
     - a load not published: closed by the page, which shows why
-    - a published one: stays open with Upload successful, its replaced rows when there are any, and Done (on_done), as
-      the walk's csv is emptied
+    - a published one: stays open with Upload successful, its replaced rows when there are any, and Done (on_done), such
+      as back to the home page after a walk's csv is emptied
     """
 
     def __init__(self, on_done: Callable[[], None]) -> None:

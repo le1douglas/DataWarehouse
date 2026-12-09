@@ -1,4 +1,5 @@
-"""The load report box of the review page: above the grid, why the load of the submission was not published."""
+"""The load report box of a page that submits a file: above its grid, why the load of the submission was not
+published."""
 
 from nicegui import ui
 

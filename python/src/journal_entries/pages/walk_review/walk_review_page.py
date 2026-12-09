@@ -3,12 +3,13 @@ the submission."""
 
 from nicegui import background_tasks, ui
 
+from _shared.core.warehouse.submission import Submission
 from _shared.ui.confirm_dialog import ConfirmDialog
+from _shared.ui.load_dialog import LoadDialog
+from _shared.ui.load_report_box import LoadReportBox
 from _shared.ui.status_bar import StatusBar
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
-from journal_entries.core.walk.submission import Submission, get_running_submission, is_submit_allowed
-from journal_entries.pages.walk_review.ui.load_dialog import LoadDialog
-from journal_entries.pages.walk_review.ui.load_report_box import LoadReportBox
+from journal_entries.core.walk.walk_submission import WalkSubmission, get_running_submission, is_submit_allowed
 from journal_entries.pages.walk_review.ui.review_grid import ReviewGrid
 from journal_entries.settings import WALKS, get_work_in_progress_csv_path
 
@@ -20,7 +21,7 @@ def draw_walk_review_page(name: str) -> None:
     there; otherwise why above the grid. Another name goes back to the home page, a walk not complete to its page (but
     with always allow review set, settings dialog).
 
-    What a submission writes and loads is the Submission's (core/walk/submission.py): the page asks, waits and
+    What a submission writes and loads is the WalkSubmission's (core/walk/walk_submission.py): the page asks, waits and
     shows. The load is the server's, not the page's: a page opened while it runs shows the load dialog until it ends,
     then how it ended, as the page that submitted it."""
     if name not in WALKS:
@@ -39,7 +40,7 @@ def draw_walk_review_page(name: str) -> None:
         - one question for both: the user sees one submission of the day, not a file and a warehouse
         - a load of the walk running, started in another tab: nothing written, the file it reads stays as it is
         """
-        submission = Submission(name, journal)
+        submission = WalkSubmission(name, journal)
         if submission.is_overwriting() and not await confirm_dialog.ask(
             f"The {name} walk was already submitted today. Replace its readings with these?", "Replace", "save"
         ):

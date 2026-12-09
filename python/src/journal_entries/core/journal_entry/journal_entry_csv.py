@@ -16,7 +16,7 @@ from _shared.core.warehouse import bronze_columns
 from _shared.settings import TIMEZONE
 from journal_entries.core.journal_entry.journal_entry import METRICS, AbsolutePosition, JournalEntry
 
-# the dataset of the csv: its bronze table is brnz_journal_entries, and its submission a load of it (submission.py)
+# the dataset of the csv: its bronze table is brnz_journal_entries, and its submission a load of it (walk_submission.py)
 DATASET = "journal_entries"
 # the columns a review may set, by name: every other stays as the app wrote it
 EDITABLE_COLUMNS = ("ml", "ec", "ph", "temperature", "remarks")

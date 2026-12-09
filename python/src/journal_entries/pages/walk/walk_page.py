@@ -26,8 +26,8 @@ from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from journal_entries.core.pens.mock_pen import MockPen
 from journal_entries.core.pens.one_pen import OnePen
 from journal_entries.core.pens.pen import Pen
-from journal_entries.core.walk.submission import get_running_submission
 from journal_entries.core.walk.walk import Walk
+from journal_entries.core.walk.walk_submission import get_running_submission
 from journal_entries.pages.walk.ui.connect_dialog import ConnectDialog
 from journal_entries.pages.walk.ui.journal_entry_card import JournalEntryCard, format_bench_spot_label
 from journal_entries.pages.walk.ui.pen_link import link_mock_pen, link_one_pen

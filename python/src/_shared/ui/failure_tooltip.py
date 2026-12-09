@@ -1,5 +1,6 @@
-"""The tooltip of a cell of the review grid the load of the submission failed or warned on: what each test said, what
-the file sent and what staging made of it. One box for every cell, next to the pointer (failure_tooltip.vue).
+"""The tooltip of a cell of a submitted file's grid, which the load of the submission failed or warned on: what each
+test said, what the file sent and what staging made of it. One box for every cell, next to the pointer
+(failure_tooltip.vue).
 
 - a tooltip per key, its failures built in Python as NiceGUI elements: tooltip.add_failures(key, failures)
 - the grid names each cell's key in its context, tooltipKeys: {row id: {column: key}}. a cell without one shows none
@@ -26,7 +27,8 @@ from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 # the lines of a grid: under its names, and between two file columns. the text's own color, faded, so they show
 # on the tooltip's background in light and dark mode
 _LINE = "1px solid color-mix(in srgb, currentColor 40%, transparent)"
-# the Quasar class of the status line, by status: the grid's highlight colors (review_grid.py), dark enough to read
+# the Quasar class of the status line, by status: the grid's highlight colors (such as review_grid.py), dark enough
+# to read
 _STATUS_CLASSES = {"fail": "text-red-8", "warn": "text-orange-9"}
 
 

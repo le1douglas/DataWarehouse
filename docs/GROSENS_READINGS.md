@@ -1,7 +1,8 @@
 # GroSens readings
 
-Status: spec agreed 2026-12-09 (steps 1 and 2 of `docs/ADDING_A_DATASET.md` done, bronze's columns agreed). Nothing of
-the dataset built yet: the next session starts at [Next steps](#next-steps). The dataset is `grosens_readings`, and so
+Status: spec agreed 2026-12-09 (steps 1 and 2 of `docs/ADDING_A_DATASET.md` done, bronze's columns agreed). The web app
+built 2026-12-09, nothing of the warehouse yet: see [Where it stands](#where-it-stands-2026-12-09) and
+[Next steps](#next-steps). The dataset is `grosens_readings`, and so
 is its web app, `python/src/grosens_readings/`: a web app and the dataset it writes have the same name.
 
 ## What the repo already says
@@ -139,36 +140,54 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 ### Code
 
-- `grosens_readings/core/`: the day's csv (as `journal_entry_csv.py`, `DATASET = "grosens_readings"`), the submission
-  (as `walk/submission.py`). No UI, so tested without a browser.
-- `grosens_readings/pages/home/`: the page and its grid.
-- The load dialog, the report box and the failure tooltip are in `journal_entries/pages/walk_review/ui/`: moved to
-  `_shared/ui/` to be shared, a change of journal entries' code of its own.
+- `grosens_readings/core/`: the day's csv, `grosens_readings_csv.py` (`DATASET`, the columns, the rows, the typed
+  value's rule, `read_typed_value`), and the submission, `grosens_readings_submission.py`, a subclass of the shared
+  `Submission`. No UI, so tested without a browser.
+- `grosens_readings/pages/home/`: the page, `home_page.py`, and its grid, `ui/readings_grid.py`.
+- Shared with journal entries since 2026-12-09: `_shared/core/warehouse/submission.py` (a file's load, its steps, one
+  load per key at a time; journal entries' is `WalkSubmission`, `core/walk/walk_submission.py`), and in `_shared/ui/`
+  the load dialog, the report box and the failure tooltip, moved from `journal_entries/pages/walk_review/ui/`.
+- Until bronze exists (step 2), the csv's columns are the app's own list, `CSV_COLUMNS`, and `DATASETS` in
+  `web_app.py` is empty: the server reads a dataset's bronze columns as it starts, and stops when there are none. Once
+  `brnz_grosens_readings` exists, `CSV_COLUMNS` becomes a function reading `bronze_columns.get(DATASET)`, as journal
+  entries' `get_csv_columns`, and `DATASETS = (DATASET,)`.
+- Choices made while building (2026-12-09), not in the design above: the grid's headers are the csv's names, not AG
+  Grid's capitalized ones; `date_time` is stamped on the submitted file only, to the second, the draft keeps it
+  empty; a page left open past midnight refuses Submit (its draft is of another day than its `date_time` would be),
+  open the page again; a refused cell is put back by the server, so the text typed shows for a moment.
 
 ## Where it stands (2026-12-09)
 
-Done, on branch `feature-1-2-0`, with this spec:
+Done, on branch `feature-1-2-0`, with this spec, not committed:
 - the web app shell renamed from `python/src/grosens/` to `python/src/grosens_readings/` (folder, url, imports,
-  docstrings) and in `docs/CODING_STANDARDS.md` (Web apps): still the empty page
+  docstrings) and in `docs/CODING_STANDARDS.md` (Web apps)
 - `docs/GLOSSARY.md`: the section GroSens readings (GroSens, GroSens reading, Room side, Water content)
+- the shared submission and UI moved (Code above), journal entries' behaviour unchanged
+- the web app, steps 1 and 6 but the warehouse: the page, the grid, the day's draft, Submit and the load. Checked in
+  Chrome on dev (40 rows, `2,4` written `2.4`, `abc` refused), and the Submit flow in NiceGUI's simulated user against
+  a fake Airflow (refused: report box, cells and row highlighted; published: rows replaced, highlights gone)
 
-Nothing else of the dataset or its web app is built.
+Not done: everything of the warehouse (steps 2, 4, 5, 7, 8) and the user files folder (step 3). Until bronze exists,
+Submit on dev starts a real load that `ingest` refuses, a `refused_at_ingest` row in dev's `ctl_loads`.
+
+Since 2026-12-09 the `webapps` service binds the whole user files folder (`docker/compose.yaml`), not one bind per
+dataset: Submit makes `grosens_readings/` when missing, and it reaches Airflow once the webapps container is
+recreated.
 
 ## Next steps
 
 One at a time, a report after each, the user's OK before any change that is not a doc (CLAUDE.md, How to work). The
 order agreed 2026-12-09, the web app first.
 
-1. The page and its grid (web app design above), with `DATASETS` still empty: it needs no warehouse. Before it, ask
-   about moving the load dialog, report box and failure tooltip to `_shared/ui/` (a change of journal entries' code).
+1. Done: the page and its grid, and the shared UI moved.
 2. Bronze (guide step 4): `dw_bronze.brnz_grosens_readings` in `postgres/01_create_schemas_and_tables.sql`, `TEXT`
    columns `date_time, room, room_side, ec_min, ec_max, wc_min, wc_max` (agreed), the source in `sources.yml`, applied to
    dev's database.
 3. User files folder (step 5): `user_files_dev/grosens_readings/.gitkeep` and prod's, the comments that list the
-   folders, the bind in the `webapps` service (`docker/compose.yaml`).
+   folders. No bind: the `webapps` service mounts the whole folder.
 4. Staging (step 7): `stg_grosens_readings`, `assign_local_date`, the data tests above, each message's wording asked.
 5. Silver (step 8): `slvr_grosens_readings`, `unique_key: [local_date, room, room_side]`.
-6. The web app's csv side: the day's draft, Submit, the load (`DATASETS = ("grosens_readings",)`).
+6. Done but its switch to bronze: the columns from `bronze_columns`, `DATASETS = (DATASET,)` (Code above).
 7. Gold (step 9): `fct_grosens_readings`, then the GroSens columns of `fct_journal_entries__daily` renamed and typed;
    the user changes the Excel sheet.
 8. Build and test loads on dev (steps 10 and 11), docs (step 13), and corrections to `docs/ADDING_A_DATASET.md` where

@@ -69,9 +69,11 @@ python/src/
         main.py           the server: imports every web app, reads their datasets' bronze columns, ui.run
         settings.py       what every web app shares: TIMEZONE, VERSION, USER_FILES_MOUNT, AIRFLOW_API_URL
         core/             the shared behaviour: the web apps found by their folders (web_apps.py), the warehouse
-                          through Airflow's API (warehouse/)
+                          through Airflow's API (warehouse/), a file's submission and its load included
+                          (warehouse/submission.py)
         pages/home/       the page at /: every web app, a link to /<web app>
-        ui/               the shared elements: status bar, confirm dialog
+        ui/               the shared elements: status bar, confirm dialog, and the load dialog, load report box and
+                          failure tooltip of a submission
     <web app>/            one per web app, named after it: journal_entries, grosens_readings
         web_app.py        its pages imported, the datasets it writes (DATASETS)
         settings.py       its own settings
@@ -101,4 +103,4 @@ user_files_<env>/
 - A load's `file_path` is relative to the folder: `journal_entries/2026-12-01-morning.csv`.
 - `journal_entries__legacy/` holds the same walks in the old format, which the journal entries web app writes next to its dataset's folder. Nothing loads it. It is temporary, until the old format is no longer needed.
 - Git keeps only the folders, each with a `.gitkeep` (`.gitignore`).
-- A web app's container mounts only the folders of the datasets it writes (`docker/compose.yaml`), each at the same path as in Airflow.
+- The webapps container mounts the whole folder, writable, at the same path as in Airflow (`docker/compose.yaml`): a web app writes only its datasets' folders, `USER_FILES_MOUNT / "<dataset>"`, and makes one when missing, so a new dataset needs no bind of its own. Chosen 2026-12-09 over one bind per folder, which kept the container away from the other datasets' files but needed a compose change for every new one.
