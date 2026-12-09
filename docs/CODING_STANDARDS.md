@@ -72,7 +72,7 @@ python/src/
                           through Airflow's API (warehouse/)
         pages/home/       the page at /: every web app, a link to /<web app>
         ui/               the shared elements: status bar, confirm dialog
-    <web app>/            one per web app, named after it: journal_entries, grosens
+    <web app>/            one per web app, named after it: journal_entries, grosens_readings
         web_app.py        its pages imported, the datasets it writes (DATASETS)
         settings.py       its own settings
         core/             its behaviour

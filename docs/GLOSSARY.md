@@ -75,6 +75,24 @@ The day of a reading as the source wrote it, in the source's own zone. Every day
 A date of a plants batch's timeline, as the grower expects it, not as it happened. The dates a stage really started or ended are not recorded yet.
 _Avoid_: Measured, actual date
 
+### GroSens readings
+
+**GroSens**:
+The sensors in the blocks of the flowering rooms, measuring EC and water content: 3 on each room side, one on each of its benches. A person reads their values off GroSens and types them into the grosens_readings web app.
+_Avoid_: Device, which takes journal entries
+
+**GroSens reading**:
+One room side's day as GroSens reports it: the min and max EC, and the min and max water content, each of the average of the side's 3 sensors over the day. Typed in on the day itself, at any time. EC or water content may be missing, but each comes as a pair, min and max. The day is sent whole, every flowering room side, empty ones included, and sent again the same day it replaces that day's readings. Its business key is the room, the room side and the local date.
+_Avoid_: Measurement; low and high (the columns are min and max)
+
+**Room side**:
+Half of a flowering room, as GroSens divides it: `left` is benches 1 to 3, `right` benches 5 to 7.
+_Avoid_: Side on its own, which the relative position replaced; horizontal, which is left or right on a bench
+
+**Water content**:
+How much water a block holds, in %. WC in column names.
+_Avoid_: Moisture
+
 ### Layers
 
 **Dataset**:

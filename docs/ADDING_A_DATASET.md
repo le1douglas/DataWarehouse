@@ -35,7 +35,7 @@ A dataset a web app writes, as `journal_entries`, also needs the web app's side:
 
 ## 1. Intake
 
-Everything after this step follows from the answers. Claude asks what the sample file leaves open, and writes the answers down in `.scratch/<dataset>/spec.md`.
+Everything after this step follows from the answers. Claude asks what the sample file leaves open, and writes the answers down in the dataset's own doc, `docs/<DATASET>.md` (such as `docs/GROSENS_READINGS.md`): its decisions, with the date and the options rejected, and its next steps. Tracked by git, unlike `.scratch/`, and kept up to date as the dataset is built.
 
 ### The file
 
@@ -243,3 +243,5 @@ To work out when a dataset needs it, then added here:
 ## Corrections
 
 What following this guide changed, newest first: the date, the dataset, the step, what was wrong.
+
+- 2026-12-09, `grosens_readings`, step 1: the intake answers went to `.scratch/<dataset>/spec.md`, which git ignores. A dataset's decisions now go into `docs/<DATASET>.md` (the user's choice).
