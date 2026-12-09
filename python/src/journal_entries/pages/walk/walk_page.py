@@ -1,5 +1,5 @@
-"""The page of a walk, /walk/<walk>: the pen, the room selector, and the journal entries of the open room, every
-spot of every bench of the walk (settings.py).
+"""The page of a walk, /journal_entries/<walk>: the pen, the room selector, and the journal entries of the open
+room, every spot of every bench of the walk (settings.py).
 
 The walk is chosen before the pen is connected and the csv is read: each walk has its rooms and its own csv,
 and moving to another walk loads another page, so the pen is connected again.
@@ -37,19 +37,19 @@ from journal_entries.pages.walk.ui.walk_complete_dialog import WalkCompleteDialo
 from journal_entries.settings import WALKS, get_pen, get_work_in_progress_csv_path
 
 
-@ui.page("/walk/{name}")
+@ui.page("/journal_entries/{name}")
 def draw_walk_page(name: str) -> None:
     """The walk of the name, such as morning. Another name goes back to the home page, a walk whose submission
     loads to its review page."""
     if name not in WALKS:
-        ui.navigate.to("/")
+        ui.navigate.to("/journal_entries")
         return
     # its review page shows the load until it ends: the csv is not changed while it is loaded
     if get_running_submission(name) is not None:
-        ui.navigate.to(f"/walk/{name}/review")
+        ui.navigate.to(f"/journal_entries/{name}/review")
         return
     ui.page_title(f"{name.capitalize()} walk")
-    review_url = f"/walk/{name}/review"
+    review_url = f"/journal_entries/{name}/review"
 
     # the screen's height, so the cards can fill what the status bar leaves. more scrolls in the room panels
     ui.query(".nicegui-content").classes("h-screen")
@@ -175,7 +175,7 @@ def draw_walk_page(name: str) -> None:
 
     status_bar = StatusBar()
     with status_bar.left:
-        ui.button("Back", icon="arrow_back", on_click=lambda: ui.navigate.to("/")).props("flat")
+        ui.button("Back", icon="arrow_back", on_click=lambda: ui.navigate.to("/journal_entries")).props("flat")
     with status_bar.center:
         room_selector = RoomSelector(walk.open_room, has_room=walk.has_room, on_move=move_room)
     with status_bar.right:

@@ -28,5 +28,5 @@ class ConnectDialog(ui.dialog):
                 ui.spinner()
                 ui.label("Connecting...")
             connecting.bind_visibility_from(pen, "connecting")
-            ui.button("Back", icon="arrow_back", on_click=lambda: ui.navigate.to("/")).props("flat")
+            ui.button("Back", icon="arrow_back", on_click=lambda: ui.navigate.to("/journal_entries")).props("flat")
         attach_connect(connect)

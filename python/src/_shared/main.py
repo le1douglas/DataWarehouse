@@ -1,43 +1,42 @@
-"""The web apps, one server for all of them, each in its own folder:
+"""The web apps, one server for all of them, each in its own folder of python/src (core/web_apps.py): its web_app.py
+imported here, before ui.run, and the list of them at / (pages/home/home_page.py).
 
-- journal_entries: the walk chosen at / (pages/home/home_page.py), then its page, /walk/<walk>
-  (pages/walk/walk_page.py), and its review, /walk/<walk>/review (pages/walk_review/walk_review_page.py)
-- grosens: an empty page at /grosens (pages/home/home_page.py), for now
-
-Each page registers its route with @ui.page when its module is imported: here, before ui.run.
+- web_app.py: imports the app's pages, each registering its route under /<name> with @ui.page, and names the datasets
+  it writes (DATASETS)
+- a new web app: a new folder with its web_app.py, nothing changed here
 """
 
+import importlib
 import logging
-from pathlib import Path
 
 from nicegui import ui
 
-# the *_page modules (noqa: F401): imported for their @ui.page
+# the home page (noqa: F401): imported for its @ui.page
 from _shared.core.warehouse import bronze_columns
-from grosens.pages.home import home_page as grosens_home_page  # noqa: F401
-from journal_entries.core.journal_entry.journal_entry_csv import DATASET
-from journal_entries.pages.home import home_page  # noqa: F401
-from journal_entries.pages.walk import walk_page  # noqa: F401
-from journal_entries.pages.walk_review import walk_review_page  # noqa: F401
+from _shared.core.web_apps import SRC_DIR, get_web_app_names
+from _shared.pages.home import home_page  # noqa: F401
+
+# every web app's web_app.py, by the name of its folder
+WEB_APPS = [importlib.import_module(f"{name}.web_app") for name in get_web_app_names()]
 
 # __mp_main__: the reload process of ui.run imports this module under that name
 if __name__ in {"__main__", "__mp_main__"}:
     # the apps' own info lines in the container's log too, such as how each load ended
-    # (journal_entries/core/walk/submission.py)
     # - httpx warnings only: its info is a line per request, one every POLL_INTERVAL while a load runs
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    # the csv's columns, once per start: in __main__ only, so the reload process inherits them and a reload does not
-    # read them again. no answer from Airflow raises: the app does not start
+    # the columns of each dataset a web app writes, once per start: in __main__ only, so the reload process inherits
+    # them and a reload does not read them again. no answer from Airflow raises: the server does not start
     if __name__ == "__main__":
-        bronze_columns.read_at_start(DATASET)
+        for web_app in WEB_APPS:
+            for dataset in web_app.DATASETS:
+                bronze_columns.read_at_start(dataset)
     # - show=False: there is no browser in the container to open
     # - the reload polls python/src only, not the whole repo (the working directory), so a save comes through at once
-    # - *.js too: journal_entries/pages/walk/ui/one_pen.js is read when its module is imported
-    # - *.vue: journal_entries/pages/walk_review/ui/failure_tooltip.vue
+    # - *.js and *.vue too: an app's own elements, read when their module is imported
     ui.run(
         title="Web apps",
         show=False,
-        uvicorn_reload_dirs=str(Path(__file__).parents[1]),
+        uvicorn_reload_dirs=str(SRC_DIR),
         uvicorn_reload_includes="*.py, *.js, *.vue",
     )

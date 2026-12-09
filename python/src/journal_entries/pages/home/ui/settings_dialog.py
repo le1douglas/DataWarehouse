@@ -1,8 +1,9 @@
-"""The settings dialog of the home page: every setting of settings.py, read only, and the pen and always allow
-review."""
+"""The settings dialog of the home page: every setting of settings.py, the app's and the timezone of _shared, read
+only, and the pen and always allow review."""
 
 from nicegui import events, ui
 
+from _shared.settings import TIMEZONE
 from journal_entries import settings
 
 
@@ -29,7 +30,7 @@ class SettingsDialog(ui.dialog):
 
 def _show_shared_settings() -> None:
     """The timezone, the folders of the submission, in both formats, the pen and always allow review."""
-    ui.input("Timezone", value=settings.TIMEZONE.key).props("readonly").classes("w-full")
+    ui.input("Timezone", value=TIMEZONE.key).props("readonly").classes("w-full")
     ui.input("Submission folder", value=str(settings.SUBMIT_DIR)).props("readonly").classes("w-full")
     # temporary: the same submission in the old format, as long as the review writes it
     ui.input("Old submission folder", value=str(settings.OLD_SUBMIT_DIR)).props("readonly").classes("w-full")

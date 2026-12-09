@@ -24,7 +24,8 @@ class WalkSettings:
     spots: tuple[str, ...]
 
 
-# the walks, by the name in their url: the app's own lists
+# the walks, by the name in their url, /journal_entries/<walk>: the app's own lists
+# - a name not taken by another page of the app, as its route would be the same
 # - the rooms of each are those of its room_time in seed_rooms.csv
 WALKS = {
     "morning": WalkSettings(

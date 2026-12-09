@@ -59,9 +59,46 @@ How code in this repository is named and written. Domain terms are defined in `d
 - A function is named with a verb, where one fits: `get_bronze_column_names`, `read_query`, `draw_walk_page`.
 - A query is a `.sql` file of its own in a `sql/` folder next to the module that runs it, read once at import with `read_query` (`airflow/dags/utils/database.py`), its comment as `--` lines at the top. A query more than one goal reads is a string in `database.py` instead, with a function of its own (`get_bronze_column_names`). Values are psycopg parameters, `%(name)s`, never pasted into the text; a table that changes per call is a `{name}` filled with `psycopg.sql.Identifier`. Only SQL that code puts together (the `copy` of `ingest`, with the header's columns) stays in Python. sqlfluff lints them from `airflow/dags` (`cd airflow/dags && sqlfluff lint .`), whose `.sqlfluff` swaps the dbt templater for psycopg's parameters; a new parameter gets a sample value there.
 
-## Webapps
+## Web apps
 
-The NiceGUI web apps in `python/src`, the data collection programs, one server for all of them (`_shared/main.py`):
-- each web app in a folder of its own, named after it (`journal_entries/`), with its `settings.py`, `core/` and `pages/`.
-- what more than one web app uses in `_shared/`, its `_` so it sorts above the web apps: `main.py`, `settings.py`, `core/`, `ui/`.
-- in every `core/`, the shared one too, the behaviour, no NiceGUI (ruff's `TID251`, `pyproject.toml`); how it is shown in `pages/` and `_shared/ui/`.
+The NiceGUI web apps in `python/src`, the data collection programs, one server for all of them:
+
+```
+python/src/
+    _shared/              what more than one web app uses
+        main.py           the server: imports every web app, reads their datasets' bronze columns, ui.run
+        settings.py       what every web app shares: TIMEZONE, VERSION, USER_FILES_MOUNT, AIRFLOW_API_URL
+        core/             the shared behaviour: the web apps found by their folders (web_apps.py), the warehouse
+                          through Airflow's API (warehouse/)
+        pages/home/       the page at /: every web app, a link to /<web app>
+        ui/               the shared elements: status bar, confirm dialog
+    <web app>/            one per web app, named after it: journal_entries, grosens
+        web_app.py        its pages imported, the datasets it writes (DATASETS)
+        settings.py       its own settings
+        core/             its behaviour
+        pages/<page>/     one folder per page: <page>_page.py, its route, and ui/, the elements only it uses
+```
+
+- Everything of one web app lives in its folder, and `_shared/` names no web app. A new web app is a new folder with its `web_app.py`, which `_shared/core/web_apps.py` finds: nothing in `_shared/` changes, and `/` lists it.
+- Every route of a web app is under `/<web app>`, its folder's name: its start at `/<web app>`, the rest below it (`/journal_entries/<walk>`). `/` is `_shared`'s.
+- A web app imports from `_shared/` and from its own folder, never from another web app.
+- Code moves to `_shared/` once a second web app uses it, not ahead of time: the pens stay in `journal_entries/` until another web app takes one.
+- `_` only on `_shared/`, so it sorts above the web apps. The names inside it have none.
+- In every `core/`, the behaviour, without NiceGUI (ruff's `TID251`, `pyproject.toml`); how it is shown in `pages/` and `ui/`.
+- Imports are from `python/src`, on `PYTHONPATH` in every image: `from _shared.core.warehouse import load_dataset`, `from journal_entries.core.walk.walk import Walk`.
+- No `__init__.py`: a folder imports as a package without one. The exception is `python/tests`, where two test files of the same name need one each.
+
+## User files
+
+The files a person or a program hands on, which the loads read: `user_files_dev/` and `user_files_prod/`, one per environment (`USER_FILES_DIR` in the env file), `/user_files` in the containers.
+
+```
+user_files_<env>/
+    <dataset>/                  one per dataset, named after it: journal_entries, plants_batches
+    journal_entries__legacy/    the one exception
+```
+
+- A load's `file_path` is relative to the folder: `journal_entries/2026-12-01-morning.csv`.
+- `journal_entries__legacy/` holds the same walks in the old format, which the journal entries web app writes next to its dataset's folder. Nothing loads it. It is temporary, until the old format is no longer needed.
+- Git keeps only the folders, each with a `.gitkeep` (`.gitignore`).
+- A web app's container mounts only the folders of the datasets it writes (`docker/compose.yaml`), each at the same path as in Airflow.

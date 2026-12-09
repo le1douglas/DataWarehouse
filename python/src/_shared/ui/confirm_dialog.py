@@ -1,4 +1,4 @@
-"""The one yes or no dialog of the drip and drain page, its question set by the page each time it asks."""
+"""The one yes or no dialog of a page, its question set by the page each time it asks."""
 
 from nicegui import ui
 

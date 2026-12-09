@@ -1,5 +1,5 @@
-"""The review page of a walk, /walk/<walk>/review: its csv as a grid, its submission, and the load of the
-submission."""
+"""The review page of a walk, /journal_entries/<walk>/review: its csv as a grid, its submission, and the load of
+the submission."""
 
 from nicegui import background_tasks, ui
 
@@ -13,7 +13,7 @@ from journal_entries.pages.walk_review.ui.review_grid import ReviewGrid
 from journal_entries.settings import WALKS, get_work_in_progress_csv_path
 
 
-@ui.page("/walk/{name}/review")
+@ui.page("/journal_entries/{name}/review")
 def draw_walk_review_page(name: str) -> None:
     """The csv of the walk of the name as a grid, each value edited in place. Back to the walk page, where
     the pen is connected again, and Submit: then the load of the submission, in the load dialog. Published, it ends
@@ -24,12 +24,12 @@ def draw_walk_review_page(name: str) -> None:
     shows. The load is the server's, not the page's: a page opened while it runs shows the load dialog until it ends,
     then how it ended, as the page that submitted it."""
     if name not in WALKS:
-        ui.navigate.to("/")
+        ui.navigate.to("/journal_entries")
         return
     journal = JournalEntryCsv(get_work_in_progress_csv_path(name))
     # reviewed only when submitted: a walk not complete goes back to its page, but with always allow review set
     if not is_submit_allowed(name, journal):
-        ui.navigate.to(f"/walk/{name}")
+        ui.navigate.to(f"/journal_entries/{name}")
         return
 
     async def submit() -> None:
@@ -91,7 +91,7 @@ def draw_walk_review_page(name: str) -> None:
     ui.query(".nicegui-content").classes("h-screen")
     status_bar = StatusBar()
     with status_bar.left:
-        ui.button("Back", icon="arrow_back", on_click=lambda: ui.navigate.to(f"/walk/{name}")).props("flat")
+        ui.button("Back", icon="arrow_back", on_click=lambda: ui.navigate.to(f"/journal_entries/{name}")).props("flat")
     with status_bar.center:
         ui.label(f"{name.capitalize()} walk: review").classes("text-xl font-bold")
     with status_bar.right:
@@ -101,7 +101,7 @@ def draw_walk_review_page(name: str) -> None:
     # one dialog for the page: a submission that would overwrite one
     confirm_dialog = ConfirmDialog()
     # one for the page: open while a submission loads, and after it when published
-    load_dialog = LoadDialog(on_done=lambda: ui.navigate.to("/"))
+    load_dialog = LoadDialog(on_done=lambda: ui.navigate.to("/journal_entries"))
     # why the load of the submission was not published: hidden until one is not
     report_box = LoadReportBox()
     grid = ReviewGrid(journal).classes("w-full grow")

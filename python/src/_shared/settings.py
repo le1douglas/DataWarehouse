@@ -1,5 +1,5 @@
 """What differs per site and setup, not with the code, and is the same for every web app: changed here, without
-touching any logic. Each web app's own settings are in its folder (python/src/journal_entries/settings.py)."""
+touching any logic. Each web app's own settings are in its folder (python/src/<web app>/settings.py)."""
 
 import os
 from pathlib import Path

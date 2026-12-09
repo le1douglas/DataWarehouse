@@ -1,4 +1,5 @@
-"""The page at /: which walk, a button for each, to its page (pages/walk/walk_page.py), and the settings."""
+"""The page at /journal_entries, the web app's start: which walk, a button for each, to its page
+(pages/walk/walk_page.py), and the settings."""
 
 from nicegui import ui
 
@@ -8,7 +9,7 @@ from journal_entries.pages.home.ui.settings_dialog import SettingsDialog
 from journal_entries.settings import WALKS
 
 
-@ui.page("/")
+@ui.page("/journal_entries")
 def draw_home_page() -> None:
     """Which walk: a button for each, to its page. The status bar: the version at its left, its gear opens the
     settings."""
@@ -22,4 +23,6 @@ def draw_home_page() -> None:
         ui.button(icon="settings", on_click=settings_dialog.open).props("flat round")
     with ui.column().classes("w-full items-center"):
         for name in WALKS:
-            ui.button(f"{name.capitalize()} walk", on_click=lambda name=name: ui.navigate.to(f"/walk/{name}"))
+            ui.button(
+                f"{name.capitalize()} walk", on_click=lambda name=name: ui.navigate.to(f"/journal_entries/{name}")
+            )
