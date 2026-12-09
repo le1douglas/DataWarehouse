@@ -9,15 +9,12 @@ import re
 from datetime import date, datetime
 from pathlib import Path
 
+from _shared.core.warehouse import bronze_columns
 from grosens_readings.settings import FLOWERING_ROOMS, get_work_in_progress_csv_path
 
 # the dataset of the csv: its bronze table is brnz_grosens_readings, and its submission a load of it
 # (grosens_readings_submission.py)
 DATASET = "grosens_readings"
-# the columns of the csv, in its order: brnz_grosens_readings' (docs/GROSENS_READINGS.md, Names)
-# - the app's own list until brnz_grosens_readings exists. then bronze_columns.get(DATASET), as journal entries', with
-#   DATASET in web_app.py's DATASETS
-CSV_COLUMNS = ("date_time", "room", "room_side", "ec_min", "ec_max", "wc_min", "wc_max")
 # the columns the grid edits: every other is the row's key, or stamped by Submit
 VALUE_COLUMNS = ("ec_min", "ec_max", "wc_min", "wc_max")
 # the two halves of a room, each a row: left on benches 1 to 3, right on 5 to 7
@@ -50,7 +47,7 @@ class GrosensReadingsCsv:
         self._create()
         with self.path.open(newline="") as file:
             reader = csv.DictReader(file)
-            if tuple(reader.fieldnames or ()) != CSV_COLUMNS:
+            if tuple(reader.fieldnames or ()) != get_csv_columns():
                 raise ValueError(f"header of {self.path.name} not recognized: {','.join(reader.fieldnames or ())}")
             return list(reader)
 
@@ -86,9 +83,15 @@ class GrosensReadingsCsv:
 
     def _write_rows(self, path: Path, rows: list[dict[str, str]]) -> None:
         with path.open("w", newline="") as file:
-            writer = csv.DictWriter(file, fieldnames=CSV_COLUMNS, lineterminator="\n")
+            writer = csv.DictWriter(file, fieldnames=get_csv_columns(), lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
+
+
+def get_csv_columns() -> tuple[str, ...]:
+    """The columns of the csv, in its order: those of dw_bronze.brnz_grosens_readings, read when the app started
+    (bronze_columns)."""
+    return bronze_columns.get(DATASET)
 
 
 def get_room_sides() -> list[RoomSide]:
@@ -118,4 +121,4 @@ def read_typed_value(text: str) -> str | None:
 
 def _make_empty_row(room_side: RoomSide) -> dict[str, str]:
     room, side = room_side
-    return {column: "" for column in CSV_COLUMNS} | {"room": room, "room_side": side}
+    return {column: "" for column in get_csv_columns()} | {"room": room, "room_side": side}

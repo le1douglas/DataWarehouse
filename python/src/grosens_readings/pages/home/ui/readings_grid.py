@@ -7,9 +7,9 @@ from _shared.core.warehouse.failures_feedback_cell import read_failures_feedback
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 from _shared.ui.failure_tooltip import FailureTooltip
 from grosens_readings.core.grosens_readings_csv import (
-    CSV_COLUMNS,
     VALUE_COLUMNS,
     GrosensReadingsCsv,
+    get_csv_columns,
     get_row_room_side,
     read_typed_value,
 )
@@ -80,7 +80,7 @@ class ReadingsGrid(ui.aggrid):
         cell_classes: dict[str, dict[str, str]] = {}
         tooltip_keys: dict[str, dict[str, str]] = {}
         tooltips: list[list[FailuresFeedbackRow]] = []
-        for cell in read_failures_feedback_cells(failures, CSV_COLUMNS):
+        for cell in read_failures_feedback_cells(failures, get_csv_columns()):
             row_id = get_row_id(cell.load_record_number)
             if cell.status is not None:
                 cell_classes.setdefault(row_id, {})[cell.column] = _CELL_CLASSES[cell.status]

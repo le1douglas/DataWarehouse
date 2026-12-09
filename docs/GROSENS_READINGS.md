@@ -41,10 +41,10 @@ is its web app, `python/src/grosens_readings/`: a web app and the dataset it wri
 - Every file has every flowering room side, 40 rows, empty ones included: an empty row is a side sent with no value
   that day. It reaches silver, so it replaces that side's earlier row of the day; gold drops it.
 - Values: any may be empty, in any combination, but `ec_min` and `ec_max` both or neither, and separately `wc_min` and
-  `wc_max` both or neither. Every value above 0, min at most max, WC below 100 (the sensor never returns 100, the user's
-  choice of 2026-12-09, which replaced at most 100). EC has no upper bound of its own.
+  `wc_max` both or neither. Every value above 0 and below 99, min at most max (the user's choice of 2026-12-09, so
+  gold's `numeric(4,2)` holds every value, rounded; it replaced WC below 100 and EC with no upper bound).
 - Any number of decimals typed. Silver keeps what the file sends (CLAUDE.md, Data rules), gold rounds to 2: EC
-  `numeric(4,2)`, WC `numeric(5,2)`: below 100, but a value from 99.995 rounds to 100.00, which does not fit `numeric(4,2)`.
+  and WC `numeric(4,2)`: below 99, a value rounds to at most 99.00.
 - Rooms: flowering rooms only (`assigned_stage = 'flowering'` in `ref_rooms`).
 - Business key: room, room side, local date. Sent again the same day: the newest row replaces the whole row, even with
   fewer values (what it lost stays in bronze), with a warning. A day submitted again replaces every row of it: the load
@@ -59,7 +59,7 @@ is its web app, `python/src/grosens_readings/`: a web app and the dataset it wri
 - the business key unique in the load, and `warn_overwritten_rows`
 - `room` a flowering room, `room_side` `left` or `right`, `date_time` present
 - `ec_min` and `ec_max` both or neither, the same for WC
-- every value above 0, WC below 100
+- every value above 0 and below 99
 - `ec_min <= ec_max`, `wc_min <= wc_max`
 
 Together, 40 rows, the unique key and the room test mean every room side once.
@@ -68,6 +68,8 @@ Together, 40 rows, the unique key and the room test mean every room side once.
 
 - `fct_grosens_readings`, a fact of its own (Kimball) at the atomic grain: one row per room side and local date with
   at least one value. Primary key `local_date, room, room_side`, `row_id` unique, foreign key `room` to `dim_rooms`.
+  The day only, `local_date`: no `date_time` (the user's choice, 2026-12-09), as it is when the web app submitted, not
+  when GroSens measured.
 - `fct_journal_entries__daily` takes its GroSens columns from it, renamed `<side>_grosens_ec_min`, `_ec_max`,
   `_wc_min`, `_wc_max`, typed as in the fact instead of the `text` placeholders. The Excel sheet that reads them by name
   (`models/exposures.yml`) is changed with it.
@@ -148,10 +150,9 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 - Shared with journal entries since 2026-12-09: `_shared/core/warehouse/submission.py` (a file's load, its steps, one
   load per key at a time; journal entries' is `WalkSubmission`, `core/walk/walk_submission.py`), and in `_shared/ui/`
   the load dialog, the report box and the failure tooltip, moved from `journal_entries/pages/walk_review/ui/`.
-- Until bronze exists (step 2), the csv's columns are the app's own list, `CSV_COLUMNS`, and `DATASETS` in
-  `web_app.py` is empty: the server reads a dataset's bronze columns as it starts, and stops when there are none. Once
-  `brnz_grosens_readings` exists, `CSV_COLUMNS` becomes a function reading `bronze_columns.get(DATASET)`, as journal
-  entries' `get_csv_columns`, and `DATASETS = (DATASET,)`.
+- The csv's columns are bronze's: `get_csv_columns()` reads `bronze_columns.get(DATASET)`, as journal entries' does,
+  and `DATASETS = (DATASET,)` in `web_app.py`, so the server reads them as it starts and stops when there are none
+  (since 2026-12-09; until bronze existed, the app kept its own list, `CSV_COLUMNS`).
 - Choices made while building (2026-12-09), not in the design above: the grid's headers are the csv's names, not AG
   Grid's capitalized ones; `date_time` is stamped on the submitted file only, to the second, the draft keeps it
   empty; a page left open past midnight refuses Submit (its draft is of another day than its `date_time` would be),
@@ -174,12 +175,20 @@ Done since, the same day, on `feature-1-2-0`, not committed (the warehouse up to
 - the user files folders, `user_files_dev/grosens_readings/` and prod's, with their `.gitkeep`, and the lists of folders
   in `docker/compose.yaml`, `docker/setup/01_setup_env.ps1` and `docs/CODING_STANDARDS.md` (User files)
 - staging, `stg_grosens_readings.sql` and `.yml`: `nullify_empty`, `assign_local_date`, the data tests of the spec. The
-  messages are Claude's draft, still to confirm (see the implementation log)
+  messages are Claude's draft, confirmed by the user (see the implementation log)
 - silver, `slvr_grosens_readings.sql` and `.yml`, `unique_key: [local_date, room, room_side]`
 - `setup_warehouse` run on dev, then test loads on dev, each as expected (implementation log)
 
-Not done: the web app's switch to bronze (Next steps 6), gold (7), the rest (8). Until the switch, the app keeps its own
-`CSV_COLUMNS`, the same as bronze's, so Submit on dev now starts a real load that is judged by staging.
+Done since, the same day: the web app's switch to bronze (Next steps 6), checked from the dev container
+(`bronze_columns.read_at_start` returned bronze's 7 columns from dev's Airflow). Not yet seen in the `webapps` container:
+it reads them once it is restarted.
+
+Done since, the same day: `fct_grosens_readings` (Next steps 7, its first half), built on dev by `setup_warehouse`: 36
+rows of silver's 40 (the 4 empty ones dropped), its primary key, `row_id` unique key and foreign key to `dim_rooms`
+added by dbt_constraints.
+
+Not done: the daily sheet (Next steps 7, its second half), the rest (8). Submit on dev starts a real load that is judged
+by staging.
 
 Since 2026-12-09 the `webapps` service binds the whole user files folder (`docker/compose.yaml`), not one bind per
 dataset: Submit makes `grosens_readings/` when missing, and it reaches Airflow once the webapps container is
@@ -196,11 +205,23 @@ order agreed 2026-12-09, the web app first.
    dev's database.
 3. Done: user files folder (step 5): `user_files_dev/grosens_readings/.gitkeep` and prod's, the comments that list the
    folders. No bind: the `webapps` service mounts the whole folder.
-4. Done, its messages to confirm: staging (step 7): `stg_grosens_readings`, `assign_local_date`, the data tests above, each message's wording asked.
+4. Done: staging (step 7): `stg_grosens_readings`, `assign_local_date`, the data tests above, their messages confirmed.
 5. Done: silver (step 8): `slvr_grosens_readings`, `unique_key: [local_date, room, room_side]`.
-6. Done but its switch to bronze: the columns from `bronze_columns`, `DATASETS = (DATASET,)` (Code above).
-7. Gold (step 9): `fct_grosens_readings`, then the GroSens columns of `fct_journal_entries__daily` renamed and typed;
-   the user changes the Excel sheet.
+6. Done: the web app, its columns from `bronze_columns` and `DATASETS = (DATASET,)` since 2026-12-09 (Code above).
+7. Gold (step 9): `fct_grosens_readings` (done 2026-12-09), then the GroSens columns of `fct_journal_entries__daily` renamed and typed;
+   the user changes the Excel sheet. The user asked (2026-12-09) to check `dbt_utils.pivot` and `unpivot` for the daily
+   sheet; Claude's reading of dbt_utils 1.4.1:
+   - `pivot` fits GroSens: one call per value, on `room_side`, `values` `['left', 'right']`, `agg` `any_value`,
+     `then_value` the value's column, `else_value` `null`, `suffix` `_grosens_<value>`, `quote_identifiers` false
+     (it quotes the aliases by default)
+   - `pivot` could replace journal entries' own loop too, on one column made of horizontal and vertical
+     (`left_drip`), but its default values (`reading_status` `missing`) then need a step of their own: `pivot` writes
+     the alias, so nothing can wrap a `coalesce` around it
+   - `unpivot` does not fit: nothing in the sheet goes from columns to rows, and it reads its relation's columns from
+     the database as it compiles, one type for every value
+   - the user's choice: three pivots, all `dbt_utils.pivot`. GroSens on `room_side`; journal entries in two, drip and
+     drain, then side, from a spine of every position per room and day, its defaults (`reading_status` `missing`)
+     set before the pivots. Checked against the current sheet with `except` both ways before it is replaced
 8. Build and test loads on dev (steps 10 and 11), docs (step 13), and corrections to `docs/ADDING_A_DATASET.md` where
    it turned out wrong.
 
@@ -297,7 +318,7 @@ after, "unstopped until the web app is finished, except the writing to the real 
 
 #### Decided without asking
 
-Each within the user's "continue unstopped", written in Code above, to be confirmed:
+Each within the user's "continue unstopped", written in Code above, confirmed by the user, 2026-12-09, unchanged:
 - the grid's headers as the csv's names, the columns sharing the width
 - `date_time` stamped on the submitted file only, to the second (journal entries' to the microsecond); the draft
   keeps it empty
@@ -348,6 +369,7 @@ loaded through `load_dataset`, one at a time:
 | `test_05_39_rows.csv` | `refused`, the row count |
 | `test_06_bad_header.csv`, `side` for `room_side` | `refused_at_ingest`, the header |
 | `test_01_good.csv` again | `refused_at_ingest`, loaded before |
+| `test_09_below_99.csv`, after the limit became below 99: `ec_max` 99, `ec_max` 98.999, `wc_max` 99 | `refused`, on rows 1 and 3 only, each on its field; 98.999 passed |
 
 `test_03_bad_values.csv`, row by row: `ec_max` empty with `ec_min` there; `wc_min` empty with `wc_max` there;
 `ec_min` 0; `wc_max` 100.5; `ec_min` above `ec_max`; `wc_min` above `wc_max`; room 0.14, a mother room; room side
@@ -368,7 +390,7 @@ refused load.
 
 #### Decided without asking
 
-Each to be confirmed:
+Each confirmed by the user, 2026-12-09, unchanged:
 - **The messages**, drafted on journal entries' and plants batches' wording:
   - `the file must have 40 rows (20 flowering rooms with 2 room sides each)`
   - `another GroSens reading in this file has the same local_date, room and room_side`
@@ -420,6 +442,7 @@ Each to be confirmed:
   - EC and WC each a min and max pair, both or neither; values above 0, min at most max, WC below 100
     (100 ruled out the same day: the sensor never returns it)
   - 2 decimals in gold, EC `numeric(4,2)`, WC `numeric(5,2)`
+  - later the same day: EC and WC both below 99, so both are `numeric(4,2)` in gold
   - the csv header and bronze's columns `date_time, room, room_side, ec_min, ec_max, wc_min, wc_max`, all `TEXT`;
     `min` and `max`, Excel adapts
   - the web app: one page, a grid of the day's draft, one line per room side, Submit
@@ -427,5 +450,6 @@ Each to be confirmed:
   - rejected: one csv row per room, split into sides in staging (two silver rows would share one `row_id`); room and
     local date as silver's key (the uniqueness and overwrite tests expect one row per key); a draft per submission
     and empty rooms left out by the web app (an empty side would not replace its earlier row)
-  - by Claude, to be confirmed: the staging messages; both or neither as a conditional `not_null` on each value (see
-    the implementation log, the warehouse up to silver)
+  - by Claude, confirmed by the user the same day, unchanged: the staging messages; both or neither as a conditional
+    `not_null` on each value; min at most max as the pair test with `or_equal`; the switch to bronze after silver;
+    the test files and loads kept on dev (see the implementation log, the warehouse up to silver)

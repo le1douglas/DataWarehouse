@@ -86,7 +86,8 @@ models:
               config:
                 meta:
                   description: room_side is not left or right
-      # the min and max EC of the day, mS/cm: both or neither, each above 0, no upper bound of its own
+      # the min and max EC of the day, mS/cm: both or neither, each above 0 and below 99
+      # - below 99 so gold's numeric(4,2) holds it, rounded (the user, 2026-12-09)
       - name: ec_min
         data_type: numeric
         data_tests:
@@ -98,10 +99,11 @@ models:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
+                max_value: 99
                 inclusive: false
               config:
                 meta:
-                  description: ec_min must be above 0
+                  description: ec_min must be above 0 and below 99
       - name: ec_max
         data_type: numeric
         data_tests:
@@ -113,12 +115,14 @@ models:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
+                max_value: 99
                 inclusive: false
               config:
                 meta:
-                  description: ec_max must be above 0
-      # the min and max water content of the day, %: both or neither, each above 0 and below 100
-      # - 100 excluded: the sensor never returns it (the user, 2026-12-09)
+                  description: ec_max must be above 0 and below 99
+      # the min and max water content of the day, %: both or neither, each above 0 and below 99
+      # - below 99 so gold's numeric(4,2) holds it, rounded (the user, 2026-12-09). was below 100, which the sensor
+      #   never returns
       - name: wc_min
         data_type: numeric
         data_tests:
@@ -130,11 +134,11 @@ models:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
-                max_value: 100
+                max_value: 99
                 inclusive: false
               config:
                 meta:
-                  description: wc_min must be above 0 and below 100
+                  description: wc_min must be above 0 and below 99
       - name: wc_max
         data_type: numeric
         data_tests:
@@ -146,8 +150,8 @@ models:
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
-                max_value: 100
+                max_value: 99
                 inclusive: false
               config:
                 meta:
-                  description: wc_max must be above 0 and below 100
+                  description: wc_max must be above 0 and below 99
