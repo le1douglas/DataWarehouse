@@ -4,6 +4,7 @@
 -- - bench and depth never change, so they are left out
 -- - silver holds one reading per position per local day (its key), so any_value() takes the only one
 -- - each cte returns room, local_date and only its own columns; final joins them onto the spine
+-- - pivoted with dbt_utils.pivot: journal entries drip and drain first, then side; grosens readings by side
 with
 
 
@@ -12,6 +13,11 @@ with
 
 journal_entries as (
     select * from {{ ref("fct_journal_entries") }}
+),
+
+
+grosens_readings as (
+    select * from {{ ref("fct_grosens_readings") }}
 ),
 
 
@@ -95,41 +101,111 @@ assign_position as (
 -- PIVOT
 
 
--- each measure of the pivot, and its default value to display when null
-{% set measures = {
-    "ph": "null",
-    "ec": "null",
-    "ml": "null",
-    "remarks": "null",
-    "reading_status": "'missing'"
-} %}
 {% set horizontals = ["left", "right"] %}
 {% set verticals = ["drip", "drain"] %}
+-- the measures of a journal entry, pivoted
+{% set measures = ["ph", "ec", "ml", "remarks", "reading_status"] %}
+-- the values of a grosens reading, pivoted
+{% set grosens_values = ["ec_min", "ec_max", "wc_min", "wc_max"] %}
 
--- from the spine, so a day without readings gets the default values too
-pivot_readings as (
+
+-- every side, drip and drain of each room on each day, so a day without readings gets its defaults too
+spine_date_room_position as (
     select
         spine_date_room.room,
         spine_date_room.local_date,
-    {% for horizontal in horizontals %}
-    {% for vertical in verticals %}
-        {% for measure, default_value in measures.items() %}
-            coalesce(
-
-                any_value(journal_entries.{{ measure }}) filter (
-                    where assign_position.horizontal = '{{ horizontal }}'
-                    and assign_position.vertical = '{{ vertical }}'
-                ),
-
-                {{ default_value }}
-            ) as {{ horizontal }}_{{ vertical }}_{{ measure }}{{ "," if not loop.last }}
-        {% endfor %}{{ "," if not loop.last }}
-        {% endfor %}{{ "," if not loop.last }}
-    {% endfor %}
+        horizontals.horizontal,
+        verticals.vertical
     from spine_date_room
-    left join assign_position using (room, local_date)
+    -- a jinja list prints as ['left', 'right'], so array before it makes a sql array
+    cross join unnest(array{{ horizontals }}) as horizontals (horizontal)
+    cross join unnest(array{{ verticals }}) as verticals (vertical)
+),
+
+
+-- the reading of each side, drip and drain, and its default when there is none
+-- - reading_status missing: no reading. the other measures stay null
+assign_readings as (
+    select
+        spine_date_room_position.room,
+        spine_date_room_position.local_date,
+        spine_date_room_position.horizontal,
+        spine_date_room_position.vertical,
+        journal_entries.ph,
+        journal_entries.ec,
+        journal_entries.ml,
+        journal_entries.remarks,
+        coalesce(journal_entries.reading_status, 'missing') as reading_status
+    from spine_date_room_position
+    -- assign_position finds the row_id of the journal entry: sqlfluff counts no join by using as a reference
+    left join assign_position using (room, local_date, horizontal, vertical)  -- noqa: ST11
     left join journal_entries using (row_id)
-    group by spine_date_room.room, spine_date_room.local_date
+),
+
+
+-- one row per room, day and side: drip_ph, ..., drain_reading_status
+pivot_drip_drain as (
+    select
+        assign_readings.room,
+        assign_readings.local_date,
+        assign_readings.horizontal,
+    {% for measure in measures %}
+        {{ dbt_utils.pivot(
+            "assign_readings.vertical",
+            verticals,
+            agg="any_value",
+            then_value="assign_readings." ~ measure,
+            else_value="null",
+            suffix="_" ~ measure,
+            quote_identifiers=False
+        ) }}{{ "," if not loop.last }}
+    {% endfor %}
+    from assign_readings
+    group by assign_readings.room, assign_readings.local_date, assign_readings.horizontal
+),
+
+
+-- one row per room and day: left_drip_ph, ..., right_drain_reading_status
+pivot_left_right as (
+    select
+        pivot_drip_drain.room,
+        pivot_drip_drain.local_date,
+    {% for vertical in verticals %}
+    {% for measure in measures %}
+        {{ dbt_utils.pivot(
+            "pivot_drip_drain.horizontal",
+            horizontals,
+            agg="any_value",
+            then_value="pivot_drip_drain." ~ vertical ~ "_" ~ measure,
+            else_value="null",
+            suffix="_" ~ vertical ~ "_" ~ measure,
+            quote_identifiers=False
+        ) }}{{ "," if not loop.last }}
+    {% endfor %}{{ "," if not loop.last }}
+    {% endfor %}
+    from pivot_drip_drain
+    group by pivot_drip_drain.room, pivot_drip_drain.local_date
+),
+
+
+-- one row per room and day with a grosens reading: left_grosens_ec_min, ..., right_grosens_wc_max
+pivot_grosens as (
+    select
+        grosens_readings.room,
+        grosens_readings.local_date,
+    {% for grosens_value in grosens_values %}
+        {{ dbt_utils.pivot(
+            "grosens_readings.room_side",
+            horizontals,
+            agg="any_value",
+            then_value="grosens_readings." ~ grosens_value,
+            else_value="null",
+            suffix="_grosens_" ~ grosens_value,
+            quote_identifiers=False
+        ) }}{{ "," if not loop.last }}
+    {% endfor %}
+    from grosens_readings
+    group by grosens_readings.room, grosens_readings.local_date
 ),
 
 
@@ -155,21 +231,7 @@ assign_plants_batch as (
 
 
 
--- ADD DERIVED AND PLACEHOLDER COLUMNS
-
--- the grosens columns are placeholders until their data arrives, as a dataset of its own
-generate_placeholders as (
-    select
-        spine_date_room.room,
-        spine_date_room.local_date,
-    {% for horizontal in horizontals %}
-        null::text as {{ horizontal }}_grosens_ec_low,
-        null::text as {{ horizontal }}_grosens_ec_high,
-        null::text as {{ horizontal }}_grosens_wc_low,
-        null::text as {{ horizontal }}_grosens_wc_high{{ "," if not loop.last }}
-    {% endfor %}
-    from spine_date_room
-),
+-- ADD DERIVED COLUMNS
 
 
 -- useful for filtering
@@ -187,13 +249,13 @@ generate_iso_dates as (
 -- the normal drain_ml is the measurement of 3 plants. Get the value for 1
 generate_drain_ml_per_plant as (
     select
-        pivot_readings.room,
-        pivot_readings.local_date,
+        pivot_left_right.room,
+        pivot_left_right.local_date,
     {% for horizontal in horizontals %}
-        round(pivot_readings.{{ horizontal }}_drain_ml / 3.0)::integer
+        round(pivot_left_right.{{ horizontal }}_drain_ml / 3.0)::integer
             as {{ horizontal }}_drain_ml_per_plant{{ "," if not loop.last }}
     {% endfor %}
-    from pivot_readings
+    from pivot_left_right
 ),
 
 
@@ -203,17 +265,17 @@ generate_drain_ml_per_plant as (
 -- TODO staging refuses implausible ml, then back to numeric(5, 3) (docs/REMINDERS.md)
 generate_drain_percentage as (
     select
-        pivot_readings.room,
-        pivot_readings.local_date,
+        pivot_left_right.room,
+        pivot_left_right.local_date,
     {% for horizontal in horizontals %}
         round(
             generate_drain_ml_per_plant.{{ horizontal }}_drain_ml_per_plant::numeric
-            / nullif(pivot_readings.{{ horizontal }}_drip_ml, 0),
+            / nullif(pivot_left_right.{{ horizontal }}_drip_ml, 0),
             3
         )::numeric(12, 3)
         as {{ horizontal }}_drain_percentage{{ "," if not loop.last }}
     {% endfor %}
-    from pivot_readings
+    from pivot_left_right
     left join generate_drain_ml_per_plant using (room, local_date)
 ),
 
@@ -227,43 +289,43 @@ final as (
         spine_date_room.local_date,
         generate_iso_dates.iso_year,
         generate_iso_dates.iso_week,
-        generate_placeholders.left_grosens_ec_low,
-        generate_placeholders.left_grosens_ec_high,
-        generate_placeholders.left_grosens_wc_low,
-        generate_placeholders.left_grosens_wc_high,
-        pivot_readings.left_drip_ph,
-        pivot_readings.left_drip_ec,
-        pivot_readings.left_drip_ml,
-        pivot_readings.left_drip_remarks,
-        pivot_readings.left_drip_reading_status,
-        pivot_readings.left_drain_ph,
-        pivot_readings.left_drain_ec,
-        pivot_readings.left_drain_ml,
-        pivot_readings.left_drain_remarks,
-        pivot_readings.left_drain_reading_status,
+        pivot_grosens.left_grosens_ec_min,
+        pivot_grosens.left_grosens_ec_max,
+        pivot_grosens.left_grosens_wc_min,
+        pivot_grosens.left_grosens_wc_max,
+        pivot_left_right.left_drip_ph,
+        pivot_left_right.left_drip_ec,
+        pivot_left_right.left_drip_ml,
+        pivot_left_right.left_drip_remarks,
+        pivot_left_right.left_drip_reading_status,
+        pivot_left_right.left_drain_ph,
+        pivot_left_right.left_drain_ec,
+        pivot_left_right.left_drain_ml,
+        pivot_left_right.left_drain_remarks,
+        pivot_left_right.left_drain_reading_status,
         generate_drain_ml_per_plant.left_drain_ml_per_plant,
         generate_drain_percentage.left_drain_percentage,
-        generate_placeholders.right_grosens_ec_low,
-        generate_placeholders.right_grosens_ec_high,
-        generate_placeholders.right_grosens_wc_low,
-        generate_placeholders.right_grosens_wc_high,
-        pivot_readings.right_drip_ph,
-        pivot_readings.right_drip_ec,
-        pivot_readings.right_drip_ml,
-        pivot_readings.right_drip_remarks,
-        pivot_readings.right_drip_reading_status,
-        pivot_readings.right_drain_ph,
-        pivot_readings.right_drain_ec,
-        pivot_readings.right_drain_ml,
-        pivot_readings.right_drain_remarks,
-        pivot_readings.right_drain_reading_status,
+        pivot_grosens.right_grosens_ec_min,
+        pivot_grosens.right_grosens_ec_max,
+        pivot_grosens.right_grosens_wc_min,
+        pivot_grosens.right_grosens_wc_max,
+        pivot_left_right.right_drip_ph,
+        pivot_left_right.right_drip_ec,
+        pivot_left_right.right_drip_ml,
+        pivot_left_right.right_drip_remarks,
+        pivot_left_right.right_drip_reading_status,
+        pivot_left_right.right_drain_ph,
+        pivot_left_right.right_drain_ec,
+        pivot_left_right.right_drain_ml,
+        pivot_left_right.right_drain_remarks,
+        pivot_left_right.right_drain_reading_status,
         generate_drain_ml_per_plant.right_drain_ml_per_plant,
         generate_drain_percentage.right_drain_percentage
     from spine_date_room
     left join dim_rooms using (room)
     left join assign_plants_batch using (room, local_date)
-    left join pivot_readings using (room, local_date)
-    left join generate_placeholders using (room, local_date)
+    left join pivot_left_right using (room, local_date)
+    left join pivot_grosens using (room, local_date)
     left join generate_iso_dates using (room, local_date)
     left join generate_drain_ml_per_plant using (room, local_date)
     left join generate_drain_percentage using (room, local_date)

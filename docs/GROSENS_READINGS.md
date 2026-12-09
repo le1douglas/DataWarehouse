@@ -187,8 +187,14 @@ Done since, the same day: `fct_grosens_readings` (Next steps 7, its first half),
 rows of silver's 40 (the 4 empty ones dropped), its primary key, `row_id` unique key and foreign key to `dim_rooms`
 added by dbt_constraints.
 
-Not done: the daily sheet (Next steps 7, its second half), the rest (8). Submit on dev starts a real load that is judged
-by staging.
+Done since, the same day: the daily sheet (Next steps 7, its second half), `fct_journal_entries__daily` with the three
+pivots and its GroSens columns `<side>_grosens_ec_min` to `_wc_max`, `numeric(4,2)`, from `fct_grosens_readings`. Before
+the switch, the new model compiled and compared with the table of the old one on dev: the journal entries columns equal,
+`except all` both ways, 120 rows (20 of them measured); every row of the fact in the sheet. Then built by
+`setup_warehouse`, its keys added. The Excel sheet still reads the old names (`_ec_low` to `_wc_high`): the user changes
+it.
+
+Not done: the Excel sheet, the rest (Next steps 8). Submit on dev starts a real load that is judged by staging.
 
 Since 2026-12-09 the `webapps` service binds the whole user files folder (`docker/compose.yaml`), not one bind per
 dataset: Submit makes `grosens_readings/` when missing, and it reaches Airflow once the webapps container is
@@ -208,7 +214,7 @@ order agreed 2026-12-09, the web app first.
 4. Done: staging (step 7): `stg_grosens_readings`, `assign_local_date`, the data tests above, their messages confirmed.
 5. Done: silver (step 8): `slvr_grosens_readings`, `unique_key: [local_date, room, room_side]`.
 6. Done: the web app, its columns from `bronze_columns` and `DATASETS = (DATASET,)` since 2026-12-09 (Code above).
-7. Gold (step 9): `fct_grosens_readings` (done 2026-12-09), then the GroSens columns of `fct_journal_entries__daily` renamed and typed;
+7. Done but the Excel sheet: gold (step 9): `fct_grosens_readings`, then the GroSens columns of `fct_journal_entries__daily` renamed and typed;
    the user changes the Excel sheet. The user asked (2026-12-09) to check `dbt_utils.pivot` and `unpivot` for the daily
    sheet; Claude's reading of dbt_utils 1.4.1:
    - `pivot` fits GroSens: one call per value, on `room_side`, `values` `['left', 'right']`, `agg` `any_value`,
@@ -220,8 +226,11 @@ order agreed 2026-12-09, the web app first.
    - `unpivot` does not fit: nothing in the sheet goes from columns to rows, and it reads its relation's columns from
      the database as it compiles, one type for every value
    - the user's choice: three pivots, all `dbt_utils.pivot`. GroSens on `room_side`; journal entries in two, drip and
-     drain, then side, from a spine of every position per room and day, its defaults (`reading_status` `missing`)
-     set before the pivots. Checked against the current sheet with `except` both ways before it is replaced
+     drain, then side, from a spine of every side, drip and drain per room and day, its defaults (`reading_status`
+     `missing`) set before the pivots. Checked against the current sheet with `except` both ways before it is replaced
+   - the spine is the 4 combinations of side and drip or drain, not `dim_absolute_positions`: a flowering room has 14
+     positions per side and drip or drain (benches and depths), so a spine of positions would add a `missing` that
+     `any_value` could pick over the reading
 8. Build and test loads on dev (steps 10 and 11), docs (step 13), and corrections to `docs/ADDING_A_DATASET.md` where
    it turned out wrong.
 
