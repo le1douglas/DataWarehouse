@@ -3,6 +3,7 @@ A bronze/silver/gold data warehouse. Bad data never reaches silver: a load that 
 
 ## How to work
 - One step at a time: make the change that was asked, report, and wait. Large multi-file changes in one go are not wanted.
+- Adding a dataset runs by phase: a go covers a phase's steps, up to its gate (`docs/datasets/ADDING_A_DATASET.md`).
 - Files outside the repo are read only. Ask permission when one needs to change.
 
 ## Environment
@@ -42,7 +43,7 @@ A bronze/silver/gold data warehouse. Bad data never reaches silver: a load that 
 `docs/GIT_STANDARDS.md` holds the branches (`main`, `dev`, `feature-*`, `hotfix-*`), the actions that move changes between them (features, releases, hotfixes) and the guardrails (git config, hooks, GitHub rulesets).
 
 ### Adding a dataset
-`docs/ADDING_A_DATASET.md` holds the steps from a first sample file to the first load in prod: who does each, and what Claude needs from the user. Follow it for a new dataset or source, and correct it where it turns out wrong. A dataset's spec and decisions live in its own doc, `docs/<DATASET>.md` (such as `docs/GROSENS_READINGS.md`), not in `.scratch/`.
+`docs/datasets/ADDING_A_DATASET.md` holds the steps from a first sample file to the first load in prod: who does each, and what Claude needs from the user. Follow it for a new dataset or source, and correct it where it turns out wrong. A dataset's spec and decisions live in its own doc, `docs/datasets/<DATASET>.md` (such as `docs/datasets/GROSENS_READINGS.md`), not in `.scratch/`.
 
 ### Issue tracker
 Issues and specs live as markdown files under `.scratch/<feature-slug>/` in this repo.
