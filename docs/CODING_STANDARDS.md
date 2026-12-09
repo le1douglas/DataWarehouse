@@ -74,7 +74,7 @@ python/src/
         pages/home/       the page at /: every web app, a link to /<web app>
         ui/               the shared elements: status bar, confirm dialog, and the load dialog, load report box and
                           failure tooltip of a submission
-    <web app>/            one per web app, named after it: journal_entries, grosens_readings
+    <web app>/            one per web app, named after it, such as journal_entries
         web_app.py        its pages imported, the datasets it writes (DATASETS)
         settings.py       its own settings
         core/             its behaviour
@@ -96,7 +96,7 @@ The files a person or a program hands on, which the loads read: `user_files_dev/
 
 ```
 user_files_<env>/
-    <dataset>/                  one per dataset, named after it: journal_entries, grosens_readings, plants_batches
+    <dataset>/                  one per dataset, named after it, such as plants_batches
     journal_entries__legacy/    the one exception
 ```
 

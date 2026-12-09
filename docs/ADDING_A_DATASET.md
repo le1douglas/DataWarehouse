@@ -103,7 +103,6 @@ Nothing else knows the dataset yet: `load_dataset` and `get_bronze_columns` list
 Where the files are dropped: a folder named after the dataset, `<dataset>/`, in each environment's user files folder. The layout and its one exception, `journal_entries__legacy/`, are in `docs/CODING_STANDARDS.md` (User files).
 
 - `user_files_dev/<dataset>/.gitkeep` and `user_files_prod/<dataset>/.gitkeep`: git keeps only the folders (`.gitignore`).
-- The comments that list the folders: `docker/compose.yaml` (`x-user-files-mount`) and `docker/setup/01_setup_env.ps1` (twice).
 - In the dev container the folder is `/user_files/<dataset>/`: the `file_path` of a load is relative to `/user_files`.
 - A dataset a web app writes: nothing more, the webapps container mounts the whole folder, see [Written by a web app](#written-by-a-web-app).
 
