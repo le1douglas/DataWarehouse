@@ -67,6 +67,18 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
 ) INHERITS (dw_bronze.brnz_load_metadata_columns);
 
 
+CREATE TABLE IF NOT EXISTS dw_bronze.brnz_grosens_readings (
+    date_time TEXT,
+    room TEXT,
+    room_side TEXT,
+    ec_min TEXT,
+    ec_max TEXT,
+    wc_min TEXT,
+    wc_max TEXT,
+    CONSTRAINT pk_brnz_grosens_readings PRIMARY KEY (row_id)
+) INHERITS (dw_bronze.brnz_load_metadata_columns);
+
+
 CREATE SCHEMA IF NOT EXISTS dw_control;
 
 -- one row per state a load reaches (landed, accepted or refused, published or failed), append only:

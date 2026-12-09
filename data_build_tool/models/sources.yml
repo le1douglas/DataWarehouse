@@ -9,6 +9,9 @@ sources:
         description: csv of drip and drain measurements, one row per spot.
       - name: brnz_plants_batches
         description: csv of plants batches, one row per plants batch, each with its planned timeline.
+      - name: brnz_grosens_readings
+        description: csv of GroSens readings, the day's min and max EC and WC, one row per flowering room side per
+                     submission. Written by the grosens_readings web app.
       # the parent of every bronze table (postgres/01_create_schemas_and_tables.sql)
       - name: brnz_load_metadata_columns
         description: The load metadata columns (row_id, load_id, load_record_number) of every bronze table. It has

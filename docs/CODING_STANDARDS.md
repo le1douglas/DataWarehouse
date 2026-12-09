@@ -96,7 +96,7 @@ The files a person or a program hands on, which the loads read: `user_files_dev/
 
 ```
 user_files_<env>/
-    <dataset>/                  one per dataset, named after it: journal_entries, plants_batches
+    <dataset>/                  one per dataset, named after it: journal_entries, grosens_readings, plants_batches
     journal_entries__legacy/    the one exception
 ```
 

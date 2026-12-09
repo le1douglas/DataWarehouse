@@ -1,0 +1,153 @@
+# every column, type and data test of GroSens readings, declared only here:
+# - cast_select casts to these types, the contract checks the view against them, silver takes them
+# - an uncastable value is null; range and pair tests ignore nulls, so it gives one error at most
+# - any value may be null, a room side sent empty included: only ec and wc each as a pair, both or neither
+# - a data test's description is the message the user sees
+models:
+  - name: stg_grosens_readings
+    data_tests:
+      # the file as a whole: staging holds one load, so this counts its rows
+      # - with the unique key and the room test: every flowering room side once
+      # - a change to the flowering rooms changes this and FLOWERING_ROOMS of the web app, by hand
+      #   (python/src/grosens_readings/settings.py)
+      - dbt_expectations.expect_table_row_count_to_equal:
+          arguments:
+            value: 40 # 20 flowering rooms, 2 room sides each: a file cut short has fewer
+          config:
+            meta:
+              description: the file must have 40 rows (20 flowering rooms with 2 room sides each)
+      # the business key, read from slvr_grosens_readings.yml: one row per room side per day
+      # - its fields named in the description too, as the failure names none: change both together
+      # - an empty room side too: it is that day's row
+      # - within the load only: the day's rows in silver are replaced, and warn_overwritten_rows lists them
+      - unique_business_key_in_load_and_silver:
+          config:
+            meta:
+              description: another GroSens reading in this file has the same local_date, room and room_side
+      - warn_overwritten_rows
+      # min at most max, each pair compared only when both are there
+      - elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context:
+          arguments:
+            column_A: ec_max
+            column_B: ec_min
+            or_equal: true
+          config:
+            meta:
+              description: ec_min cannot be bigger than ec_max
+      - elementary.expect_column_pair_values_A_to_be_greater_than_B_with_context:
+          arguments:
+            column_A: wc_max
+            column_B: wc_min
+            or_equal: true
+          config:
+            meta:
+              description: wc_min cannot be bigger than wc_max
+    columns:
+      - name: row_id
+        data_type: uuid
+      - name: date_time
+        data_type: timestamptz
+        data_tests:
+          # stamped by the web app on every row when it submits the day
+          - elementary.not_null_with_context:
+              config:
+                meta:
+                  description: date_time is missing, not a date and time, or has no timezone offset
+      # the day of the readings as the source wrote it, the start of date_time's text (stg_grosens_readings.sql)
+      # - no data test: it is null only when date_time is not a date and time, which not_null on date_time reports
+      - name: local_date
+        data_type: date
+      - name: room
+        data_type: text
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                meta:
+                  description: room is missing
+          - relationships_where_with_context:
+              arguments:
+                to: ref('ref_rooms')
+                field: room
+                to_condition: "assigned_stage = 'flowering'"
+              config:
+                meta:
+                  description: room is not a flowering room in seed_rooms
+      # half a room: left on benches 1 to 3, right on 5 to 7
+      - name: room_side
+        data_type: text
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                meta:
+                  description: room_side is missing
+          - elementary.expression_is_true_with_context:
+              arguments:
+                expression: "in ('left', 'right')"
+              config:
+                meta:
+                  description: room_side is not left or right
+      # the min and max EC of the day, mS/cm: both or neither, each above 0, no upper bound of its own
+      - name: ec_min
+        data_type: numeric
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                where: "ec_max is not null"
+                meta:
+                  description: ec_min is missing or not a number, while ec_max is there (type both or neither)
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+              config:
+                meta:
+                  description: ec_min must be above 0
+      - name: ec_max
+        data_type: numeric
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                where: "ec_min is not null"
+                meta:
+                  description: ec_max is missing or not a number, while ec_min is there (type both or neither)
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+              config:
+                meta:
+                  description: ec_max must be above 0
+      # the min and max water content of the day, %: both or neither, each above 0 and below 100
+      # - 100 excluded: the sensor never returns it (the user, 2026-12-09)
+      - name: wc_min
+        data_type: numeric
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                where: "wc_max is not null"
+                meta:
+                  description: wc_min is missing or not a number, while wc_max is there (type both or neither)
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: false
+              config:
+                meta:
+                  description: wc_min must be above 0 and below 100
+      - name: wc_max
+        data_type: numeric
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                where: "wc_min is not null"
+                meta:
+                  description: wc_max is missing or not a number, while wc_min is there (type both or neither)
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: false
+              config:
+                meta:
+                  description: wc_max must be above 0 and below 100
