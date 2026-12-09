@@ -19,9 +19,11 @@ DATASET = "grosens_readings"
 VALUE_COLUMNS = ("ec_min", "ec_max", "wc_min", "wc_max")
 # the two halves of a room, each a row: left on benches 1 to 3, right on 5 to 7
 ROOM_SIDES = ("left", "right")
-# a value as it may be typed: digits with at most one decimal separator, . or ,, and at least one digit. empty too
-# - a separator alone is not a number: cast_select would make it null, so it would pass as nothing typed
-_TYPED_VALUE = re.compile(r"(\d+[.,]?\d*|[.,]\d+)?")
+# a value as it may be typed: digits 0 to 9 with at most one decimal separator, . or ,, and at least one digit. empty
+# too. what staging cannot cast, cast_select makes null, so a pair of them would pass as nothing typed:
+# - a separator alone is not a number
+# - [0-9], not \d: python's \d matches the digits of every script, such as ３ or ٤, which staging cannot cast
+_TYPED_VALUE = re.compile(r"([0-9]+[.,]?[0-9]*|[.,][0-9]+)?")
 # the decimal separator staging reads
 _DECIMAL_SEPARATOR = "."
 
@@ -108,8 +110,8 @@ def get_row_room_side(row: dict[str, str]) -> RoomSide:
 
 
 def read_typed_value(text: str) -> str | None:
-    """The value to write for a text typed in a cell, or None when it is not one: anything but digits with at most
-    one decimal separator, a separator alone included.
+    """The value to write for a text typed in a cell, or None when it is not one: anything but digits 0 to 9 with at
+    most one decimal separator, a separator alone included.
 
     - a , becomes ., the separator staging reads: a Dutch keyboard's number pad types ,
     - nothing else checked, such as a range: staging judges it

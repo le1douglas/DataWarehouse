@@ -41,10 +41,11 @@ is its web app, `python/src/grosens_readings/`: a web app and the dataset it wri
 - Every file has every flowering room side, 40 rows, empty ones included: an empty row is a side sent with no value
   that day. It reaches silver, so it replaces that side's earlier row of the day; gold drops it.
 - Values: any may be empty, in any combination, but `ec_min` and `ec_max` both or neither, and separately `wc_min` and
-  `wc_max` both or neither. Every value above 0 and below 99, min at most max (the user's choice of 2026-12-09, so
-  gold's `numeric(4,2)` holds every value, rounded; it replaced WC below 100 and EC with no upper bound).
+  `wc_max` both or neither. Every value from 0.01 to 99, min at most max (the user's choice of 2026-12-09, so gold's
+  `numeric(4,2)` holds every value, rounded, and never shows `0.00`; it replaced WC below 100 and EC with no upper
+  bound, then above 0 and below 99).
 - Any number of decimals typed. Silver keeps what the file sends (CLAUDE.md, Data rules), gold rounds to 2: EC
-  and WC `numeric(4,2)`: below 99, a value rounds to at most 99.00.
+  and WC `numeric(4,2)`: from 0.01 to 99, a value rounds to at least 0.01 and at most 99.00.
 - Rooms: flowering rooms only (`assigned_stage = 'flowering'` in `ref_rooms`).
 - Business key: room, room side, local date. Sent again the same day: the newest row replaces the whole row, even with
   fewer values (what it lost stays in bronze), with a warning. A day submitted again replaces every row of it: the load
@@ -59,7 +60,7 @@ is its web app, `python/src/grosens_readings/`: a web app and the dataset it wri
 - the business key unique in the load, and `warn_overwritten_rows`
 - `room` a flowering room, `room_side` `left` or `right`, `date_time` present
 - `ec_min` and `ec_max` both or neither, the same for WC
-- every value above 0 and below 99
+- every value from 0.01 to 99
 - `ec_min <= ec_max`, `wc_min <= wc_max`
 
 Together, 40 rows, the unique key and the room test mean every room side once.
@@ -191,10 +192,13 @@ Done since, the same day: the daily sheet (Next steps 7, its second half), `fct_
 pivots and its GroSens columns `<side>_grosens_ec_min` to `_wc_max`, `numeric(4,2)`, from `fct_grosens_readings`. Before
 the switch, the new model compiled and compared with the table of the old one on dev: the journal entries columns equal,
 `except all` both ways, 120 rows (20 of them measured); every row of the fact in the sheet. Then built by
-`setup_warehouse`, its keys added. The Excel sheet still reads the old names (`_ec_low` to `_wc_high`): the user changes
-it.
+`setup_warehouse`, its keys added. The Excel sheet reads the new names since, changed by the user.
 
-Not done: the Excel sheet, the rest (Next steps 8). Submit on dev starts a real load that is judged by staging.
+Next steps 8, the same day: test loads through gold on dev (`test_10`, `test_11` in the implementation log), the docs of
+the guide's step 13 (the glossary checked, unchanged; two reminders in `docs/REMINDERS.md`; `CLAUDE.md` unchanged:
+GroSens' rules are its own, in this spec, and its Data rules name one dataset as an example). Not done: the first
+Submit from the web app through the `webapps` container; the corrections to `docs/ADDING_A_DATASET.md`, waiting for the
+user.
 
 Since 2026-12-09 the `webapps` service binds the whole user files folder (`docker/compose.yaml`), not one bind per
 dataset: Submit makes `grosens_readings/` when missing, and it reaches Airflow once the webapps container is
@@ -379,6 +383,8 @@ loaded through `load_dataset`, one at a time:
 | `test_06_bad_header.csv`, `side` for `room_side` | `refused_at_ingest`, the header |
 | `test_01_good.csv` again | `refused_at_ingest`, loaded before |
 | `test_09_below_99.csv`, after the limit became below 99: `ec_max` 99, `ec_max` 98.999, `wc_max` 99 | `refused`, on rows 1 and 3 only, each on its field; 98.999 passed |
+| `test_10_gold_new_day.csv`, gold built: 2026-12-10, 1.30 left every value (3 decimals), 1.30 right WC only, the rest empty | `published`; in `fct_grosens_readings` 2 rows, rounded half up (`48.125` → `48.13`), the right side's EC null; the same in the daily sheet's row 1.30, 2026-12-10 |
+| `test_11_gold_resubmit.csv`, the same day: 1.30 left empty, 1.30 right every value | `published`, 40 replaced; 1.30 left gone from the fact and null in the sheet, 1.30 right's new values; gold's keys there after both |
 
 `test_03_bad_values.csv`, row by row: `ec_max` empty with `ec_min` there; `wc_min` empty with `wc_max` there;
 `ec_min` 0; `wc_max` 100.5; `ec_min` above `ec_max`; `wc_min` above `wc_max`; room 0.14, a mother room; room side
@@ -439,6 +445,44 @@ Each confirmed by the user, 2026-12-09, unchanged:
 - Step 11: a script that writes the test files from one good file (one bad value per rule), and a loop that runs each
   load and waits for it, kept in the repo once tests are allowed: here both lived in the scratchpad.
 
+### 2026-12-09: Submit in Chrome, then sneaky input
+
+By Claude in Chrome, on dev, through the page only (the user's rule: no file written by hand).
+
+1. **A good Submit**, before any reset: 1.30 left and 1.29 left typed (`45,5` became `45.5`). `published`, 40 replaced;
+   the file reached `user_files_dev/grosens_readings/2026-12-09.csv` through the `webapps` container (its bind, unchecked
+   until then), its rows in `fct_grosens_readings`.
+2. **`reset_database`**, then sneaky input on the empty warehouse:
+
+| Typed | What happened |
+|---|---|
+| `1e5`, `-1`, ` 5`, `1.2.3`, `<b>5</b>` | refused at the keystroke, the cell put back |
+| a room or room side cell | not editable |
+| Submit clicked twice | the second refused: "Not submitted: a submission is loading" |
+| `٤٥` (Arabic-Indic digits) as `wc_min`, `60` as `wc_max` | let through by the web app; `refused`, the cell red, "wc_min is missing or not a number, while wc_max is there" |
+| `３` and `４` (fullwidth digits) as the EC pair | let through by the web app; **`published` with both null**, no warning: the values lost without a word |
+| `0.001`, `0.004` | `published`, above 0 in staging, **`0.00` in gold** |
+| `00045`, `98.9999` | `published`, `45` and `98.9999` in silver, `45.00` and `99.00` in gold |
+
+Found:
+- **Digits other than 0 to 9 pass the web app**: `read_typed_value`'s `\d` is Unicode in Python, so any script's
+  digits match. Staging cannot cast them: null, so a pair of them passes as nothing typed, the lone-dot hole again.
+- **Gold can show what staging refused**: a value from above 0 to below 0.005 is `0.00` in gold, and one from 98.995
+  is `99.00`, while staging says above 0 and below 99.
+- **The daily sheet is empty without journal entries**: its spine starts at the first journal entry, so after the
+  reset the day's GroSens readings were in `fct_grosens_readings` but not in `fct_journal_entries__daily`. On a
+  warehouse with journal entries, a GroSens day before the first one would not show either.
+
+Fixed the same day, the user's choices:
+- the web app takes digits 0 to 9 only: `[0-9]` for `\d` in `_TYPED_VALUE`. Checked by calling `read_typed_value`
+  (`３` and `٤٥` refused); **not yet seen in the page**: after a restart of the `webapps` container the page still
+  took `５` and `٦`, so the container seems not to run the repo's code (to check on Windows)
+- staging: every EC and WC value from 0.01 to 99, both ends included, one `accepted_range` each (inclusive, its
+  default). Checked in Chrome: `0.001` and `0.004` refused, "ec_min must be from 0.01 to 99"; `99` passed
+- the daily sheet's spine starts at the first day of any dataset it shows and ends at the Sunday of the later of today
+  and their last day: `dbt_utils.union_relations` of `local_date` from `fct_journal_entries` and
+  `fct_grosens_readings`. Checked on dev with no journal entries: rows from 2026-12-09, the GroSens values in them
+
 ## Decisions
 
 - 2026-12-09:
@@ -452,6 +496,8 @@ Each confirmed by the user, 2026-12-09, unchanged:
     (100 ruled out the same day: the sensor never returns it)
   - 2 decimals in gold, EC `numeric(4,2)`, WC `numeric(5,2)`
   - later the same day: EC and WC both below 99, so both are `numeric(4,2)` in gold
+  - later again: EC and WC from 0.01 to 99, so gold never shows `0.00`; the web app takes digits 0 to 9 only; the
+    daily sheet starts at the first day of any dataset it shows
   - the csv header and bronze's columns `date_time, room, room_side, ec_min, ec_max, wc_min, wc_max`, all `TEXT`;
     `min` and `max`, Excel adapts
   - the web app: one page, a grid of the day's draft, one line per room side, Submit

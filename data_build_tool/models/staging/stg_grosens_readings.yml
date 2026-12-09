@@ -86,8 +86,8 @@ models:
               config:
                 meta:
                   description: room_side is not left or right
-      # the min and max EC of the day, mS/cm: both or neither, each above 0 and below 99
-      # - below 99 so gold's numeric(4,2) holds it, rounded (the user, 2026-12-09)
+      # the min and max EC of the day, mS/cm: both or neither, each from 0.01 to 99
+      # - so gold's numeric(4,2) holds it, rounded, and never shows 0.00 (the user, 2026-12-09)
       - name: ec_min
         data_type: numeric
         data_tests:
@@ -98,12 +98,11 @@ models:
                   description: ec_min is missing or not a number, while ec_max is there (type both or neither)
           - dbt_utils.accepted_range:
               arguments:
-                min_value: 0
+                min_value: 0.01
                 max_value: 99
-                inclusive: false
               config:
                 meta:
-                  description: ec_min must be above 0 and below 99
+                  description: ec_min must be from 0.01 to 99
       - name: ec_max
         data_type: numeric
         data_tests:
@@ -114,15 +113,14 @@ models:
                   description: ec_max is missing or not a number, while ec_min is there (type both or neither)
           - dbt_utils.accepted_range:
               arguments:
-                min_value: 0
+                min_value: 0.01
                 max_value: 99
-                inclusive: false
               config:
                 meta:
-                  description: ec_max must be above 0 and below 99
-      # the min and max water content of the day, %: both or neither, each above 0 and below 99
-      # - below 99 so gold's numeric(4,2) holds it, rounded (the user, 2026-12-09). was below 100, which the sensor
-      #   never returns
+                  description: ec_max must be from 0.01 to 99
+      # the min and max water content of the day, %: both or neither, each from 0.01 to 99
+      # - so gold's numeric(4,2) holds it, rounded, and never shows 0.00 (the user, 2026-12-09). was below 100, which
+      #   the sensor never returns
       - name: wc_min
         data_type: numeric
         data_tests:
@@ -133,12 +131,11 @@ models:
                   description: wc_min is missing or not a number, while wc_max is there (type both or neither)
           - dbt_utils.accepted_range:
               arguments:
-                min_value: 0
+                min_value: 0.01
                 max_value: 99
-                inclusive: false
               config:
                 meta:
-                  description: wc_min must be above 0 and below 99
+                  description: wc_min must be from 0.01 to 99
       - name: wc_max
         data_type: numeric
         data_tests:
@@ -149,9 +146,8 @@ models:
                   description: wc_max is missing or not a number, while wc_min is there (type both or neither)
           - dbt_utils.accepted_range:
               arguments:
-                min_value: 0
+                min_value: 0.01
                 max_value: 99
-                inclusive: false
               config:
                 meta:
-                  description: wc_max must be above 0 and below 99
+                  description: wc_max must be from 0.01 to 99

@@ -1,4 +1,5 @@
--- the growers' daily sheet: one row per flowering room per day, from the first measured day to the end of the current week
+-- the growers' daily sheet: one row per flowering room per day, from the first day of any dataset to the end of the
+-- current week
 -- - a day without readings is a row too, so a missing reading shows
 -- - four positions per room: left and right, up is the drip of one plant, down the drain of 3
 -- - bench and depth never change, so they are left out
@@ -42,23 +43,32 @@ dim_rooms as (
 
 -- SPINE
 
+-- the days of every dataset the sheet shows, so a day of grosens readings alone has its row too
+union_local_dates as (
+    {{ dbt_utils.union_relations(
+        relations=[ref("fct_journal_entries"), ref("fct_grosens_readings")],
+        include=["local_date"],
+        source_column_name=none
+    ) }}
+),
+
 find_date_ranges as (
     select
-        min(journal_entries.local_date) as first_date,
-        -- the sunday of the iso week of today or of the last date with a reading, whichever is later
+        min(union_local_dates.local_date) as first_date,
+        -- the sunday of the iso week of today or of the last date of any dataset, whichever is later
         -- - today in the timezone var: no reading tells the day at the source
         -- - the rest of the week shows as empty rows, ready to fill
         (
             date_trunc(
                 'week',
                 greatest(
-                    max(journal_entries.local_date),
+                    max(union_local_dates.local_date),
                     (now() at time zone '{{ var("timezone") }}')::date
                 )
             )
             + interval '6 days'
         )::date as last_date
-    from journal_entries
+    from union_local_dates
 ),
 
 spine_date_room as (
