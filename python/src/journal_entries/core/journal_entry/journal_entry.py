@@ -70,11 +70,6 @@ class JournalEntry:
         values = (getattr(self, metric) for metric in METRICS)
         return self.ml is not None and all(value not in (None, NOT_RECEIVED) for value in values)
 
-    def is_typed(self) -> bool:
-        """The user has typed something in it, which a move to another room would lose. Not the live values,
-        which the pen sends again."""
-        return self.ml is not None or self.remarks.strip() != ""
-
     def has_reading(self) -> bool:
         """It has a reading: ml and live values. Every reading_status but skipped, in_progress too."""
         return self.reading_status != SKIPPED

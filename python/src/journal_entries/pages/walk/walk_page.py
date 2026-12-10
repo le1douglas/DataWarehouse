@@ -143,7 +143,7 @@ def draw_walk_page(name: str) -> None:
         ui.notify(message, type="negative")
 
     def draw_cards() -> None:
-        """The cards of the open room, from the walk's list, Drip on top, Drain below."""
+        """The cards of the open room, from the walk, Drip on top, Drain below."""
         # grow: the height the status bar leaves. auto-rows-[1fr]: rows of one height, never under what a card holds
         with ui.grid().classes("w-full grow auto-rows-[1fr] grid-cols-1 sm:grid-cols-2 gap-4"):
             for entry in walk.get_entries(walk.open_room):
