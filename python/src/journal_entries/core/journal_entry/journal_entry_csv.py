@@ -9,7 +9,7 @@ are the shared WorkInProgressCsv's.
 
 from datetime import datetime
 
-from _shared.core.work_in_progress_csv import IN_PROGRESS, WorkInProgressCsv
+from _shared.core.work_in_progress_csv import IN_PROGRESS, WorkInProgressCsv, format_date_time
 from _shared.settings import TIMEZONE
 from journal_entries.core.journal_entry.journal_entry import METRICS, AbsolutePosition, JournalEntry
 from journal_entries.settings import WALKS
@@ -79,8 +79,7 @@ def format_value(value: str | None) -> str:
 def _format_row(entry: JournalEntry) -> dict[str, str]:
     """The row of a confirmed entry, every value as text: None is n.a."""
     row = {
-        # ISO 8601 with its offset, such as +01:00: TIMEZONE's when it was stamped, summer time included
-        "date_time": entry.date_time.isoformat(timespec="microseconds"),
+        "date_time": format_date_time(entry.date_time),
         "device": entry.device,
         "spot": entry.spot,
         "ml": format_value(entry.ml),

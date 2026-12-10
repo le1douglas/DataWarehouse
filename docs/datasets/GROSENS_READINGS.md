@@ -62,7 +62,7 @@ Any number of decimals typed. Silver keeps what the file sends (CLAUDE.md, Data 
 
 ### Dates and times
 
-- **The format as sent**: ISO, with its offset, to the second, set by the web app in the draft. Without an offset it is refused.
+- **The format as sent**: ISO, with its offset, to the microsecond as journal entries' (the shared `format_date_time`), set by the web app in the draft. Without an offset it is refused.
 - **Which day counts**: the `local_date` of the row, the day its values were typed or it was skipped. Read at any time of the day, as min and max cover the whole day, and always on the day itself, never the next. Gold keeps the day only: `date_time` is when the values were typed in the web app, not when GroSens measured.
 
 ### Empty and `n.a`
@@ -113,7 +113,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 - **A keystroke it refuses**: the cell is put back as it was, by the server, so the text typed shows for a moment. A cell takes digits 0 to 9 and one separator, `,` or `.`, with at least one digit: a lone separator is refused, `2.` and `.5` are numbers.
 - **What the app sets itself**, in the draft, values of the row like any other:
   - `reading_status`: `in_progress` when the day's draft is made; `measured` when a value of the row is typed; back to `in_progress` when every value of the row is cleared; `skipped` at Submit, for every row still `in_progress`
-  - `date_time`, to the second: on a row each time one of its values is typed, and when Submit skips it. Empty in an `in_progress` row
+  - `date_time`, to the microsecond: on a row each time one of its values is typed, and when Submit skips it. Empty in an `in_progress` row
 - **Which day a submission belongs to**: the day the page was opened. A second Submit of the day replaces the day, with no question: the grid shows what it replaces.
 - **Past midnight**: to decide later. A value typed after midnight in yesterday's draft would put its row on another day than the rest of its file, and so would a Submit after midnight, as it stamps the rows it skips. As built, Submit is refused past midnight.
 
@@ -135,7 +135,8 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 ### The day's draft
 
-- One per day, `WORK_IN_PROGRESS_MOUNT/grosens_readings/<yyyy-mm-dd>.csv`, as the walk's (`journal_entries/<walk>.csv`), the shared `WorkInProgressCsv` (`_shared/core/work_in_progress_csv.py`): it outlives a refresh, another tab and a restart. The page opens today's, made with its 40 rows, `in_progress`, their values empty, when missing: a new day starts empty, and an earlier day's draft is never shown.
+- One file, `WORK_IN_PROGRESS_MOUNT/grosens_readings/draft.csv`, as each walk's (`journal_entries/<walk>.csv`), the shared `WorkInProgressCsv` (`_shared/core/work_in_progress_csv.py`): it outlives a refresh, another tab and a restart. Made with its 40 rows, `in_progress`, their values empty, when missing.
+- A new day starts empty: as the page opens, a draft with a row of an earlier day (the start of its `date_time`, as `local_date`) is removed and made again. A draft with nothing typed has no day, and is kept. An earlier day's draft never submitted is lost, and one file never holds two days.
 - Its format is the submitted file's (bronze's columns), `reading_status` and `date_time` set as above. A line of the grid is a row, found by its room and room side.
 - Kept after a published load: the grid shows the whole day, what was submitted and what is typed since.
 
@@ -209,10 +210,12 @@ Newest last. By the user unless said otherwise.
   - rejected: one csv row per room, split into sides in staging (two silver rows would share one `row_id`); room and local date as silver's key (the uniqueness and overwrite tests expect one row per key); a draft per submission and empty rooms left out by the web app (an empty side would not replace its earlier row)
   - the web app first, the warehouse after; the shared UI moved to `_shared/` first. Kept on `feature-1-2-0`
   - the `webapps` service mounts the whole user files folder, not one bind per dataset
-  - by Claude, confirmed: the grid's headers as the csv's names; `date_time` to the second; a refused keystroke put back by the server
+  - by Claude, confirmed: the grid's headers as the csv's names; a refused keystroke put back by the server
+  - 2026-12-10: `date_time` to the microsecond, as journal entries', one shared `format_date_time` (`_shared/core/work_in_progress_csv.py`): the second was not needed, gold keeps only `local_date`. Before, to the second
   - 2026-12-10, not built yet: the draft is the web app's source of truth, every row from the start, a row's state in its values (`.scratch/webapps-shared-code/01_csv_base_class.md`). Submit copies the draft as it is. Past midnight to decide later
   - 2026-12-10, not built yet: `reading_status`, as journal entries': `in_progress` when the draft is made, `measured` when a value is typed, back to `in_progress` when every value is cleared, `skipped` at Submit for every row still `in_progress`, which makes the draft ready. Staging accepts `measured` and `skipped` only; a skipped row has no values, a measured row EC or WC. The first column of its bronze table, so of the header, as in every web app's dataset (CLAUDE.md); not in `brnz_load_metadata_columns`, as a dataset no web app writes has none. The grid shows every column of the csv, in its order, the four values the only ones editable. Silver keeps it
   - 2026-12-10, not built yet: `date_time` a value of the row, set in the draft on each value typed and when Submit skips the row, no longer stamped at Submit on every row of the submitted file. Rejected: every row stamped when the draft is made, unneeded once untyped rows are skipped at Submit
+  - 2026-12-10: one draft file, `grosens_readings/draft.csv`, not one per day: kept after a publish, so the day is submitted again whole; removed as the page opens when a row of it is of an earlier day. Rejected: removed after a publish, as a walk's (an empty grid after a publish, and a second Submit the same day would replace the day's readings with 40 skipped rows, GroSens not asking before it overwrites)
   - 2026-12-10: gold keeps every row, skipped included, with `reading_status`, as journal entries': a side skipped on purpose stays in gold. Rejected: measured rows only, without `reading_status` (rows with at least one value, as before)
   - 2026-12-10: the daily sheet shows no GroSens `reading_status`: a skipped side is null there, as one never submitted. Rejected: `left_grosens_reading_status` and `right_grosens_reading_status`
   - by Claude, confirmed: the staging messages; both or neither as a conditional `not_null` on each value; min at most max as the pair test with `or_equal`; the switch to bronze's columns after silver; the test files and loads kept on dev

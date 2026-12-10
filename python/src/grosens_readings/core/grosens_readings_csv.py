@@ -8,7 +8,7 @@ the reading_status. The file's format and mechanics are the shared WorkInProgres
 import re
 from datetime import date, datetime
 
-from _shared.core.work_in_progress_csv import IN_PROGRESS, WorkInProgressCsv
+from _shared.core.work_in_progress_csv import IN_PROGRESS, WorkInProgressCsv, format_date_time
 from _shared.settings import TIMEZONE
 from grosens_readings.settings import FLOWERING_ROOMS
 
@@ -25,15 +25,20 @@ _TYPED_VALUE = re.compile(r"([0-9]+[.,]?[0-9]*|[.,][0-9]+)?")
 # the decimal separator staging reads
 _DECIMAL_SEPARATOR = "."
 
+# the draft's name, grosens_readings/draft.csv: one file, whatever the day
+DRAFT_NAME = "draft"
 # a row's key: its room and room side
 type RoomSide = tuple[str, str]
 
 
 class GrosensReadingsCsv(WorkInProgressCsv):
-    """The draft of the day, grosens_readings/<yyyy-mm-dd>.csv: 2 rows per flowering room, left then right, in
+    """The draft of the day, grosens_readings/draft.csv: 2 rows per flowering room, left then right, in
     FLOWERING_ROOMS' order.
 
-    - made with every row in_progress, its values and date_time empty, when missing: a new day starts empty
+    - one file, the draft worked on: kept after a Submit, so the day can be submitted again whole. a draft of an
+      earlier day is removed when the page opens (start_over_if_earlier), so a new day starts empty, and one file
+      never holds two days
+    - made with every row in_progress, its values and date_time empty, when missing
     - a row measured once a value of it is typed, in_progress again once every value of it is cleared, date_time
       when that was (update_value). skipped by Submit when still in_progress (skip_in_progress)
     - Submit copies it as it is: every value is set here, none on the way
@@ -45,11 +50,24 @@ class GrosensReadingsCsv(WorkInProgressCsv):
     KEY_COLUMNS = ("room", "room_side")
 
     def __init__(self, day: date) -> None:
-        super().__init__(f"{day:%Y-%m-%d}")
+        """The draft, for the day the page works on: today, when it opens."""
+        super().__init__(DRAFT_NAME)
         self.day = day
 
     def get_keys(self) -> list[RoomSide]:
-        return get_room_sides()
+        """Every flowering room side, in the csv's order: each room of FLOWERING_ROOMS, left then right."""
+        return [(room, side) for room in FLOWERING_ROOMS for side in ROOM_SIDES]
+
+    def start_over_if_earlier(self) -> None:
+        """Removes the draft when a row of it is of a day before the day's: the next read makes it again, new.
+
+        - a row's day: the start of its date_time's text, as staging's local_date. a row without one, in_progress,
+          has none, so a draft with nothing typed is of no day, and kept
+        - a draft of an earlier day never submitted is lost
+        """
+        days = {row["date_time"][:10] for row in self.read_rows() if row["date_time"]}
+        if any(date.fromisoformat(day) < self.day for day in days):
+            self.delete()
 
     def skip_in_progress(self, date_time: datetime) -> None:
         """Skips every row still in_progress, date_time stamped on each, by writing the csv again: the draft is then
@@ -66,17 +84,6 @@ class GrosensReadingsCsv(WorkInProgressCsv):
             row |= {"reading_status": MEASURED, "date_time": format_date_time(datetime.now(TIMEZONE))}
         else:
             row |= {"reading_status": IN_PROGRESS, "date_time": ""}
-
-
-def get_room_sides() -> list[RoomSide]:
-    """Every flowering room side, in the csv's order: each room of FLOWERING_ROOMS, left then right."""
-    return [(room, side) for room in FLOWERING_ROOMS for side in ROOM_SIDES]
-
-
-def format_date_time(date_time: datetime) -> str:
-    """date_time as the csv writes it: ISO 8601 to the second, with its offset, such as +01:00, TIMEZONE's when it was
-    set, summer time included."""
-    return date_time.isoformat(timespec="seconds")
 
 
 def read_typed_value(text: str) -> str | None:

@@ -25,6 +25,8 @@ def draw_home_page() -> None:
     page asks, waits and shows. The load is the server's, not the page's: a page opened while it runs shows the load
     dialog until it ends, then how it ended, as the page that submitted it."""
     draft = GrosensReadingsCsv(datetime.now(TIMEZONE).date())
+    # a draft of an earlier day removed: a new day starts empty
+    draft.start_over_if_earlier()
 
     async def submit() -> None:
         """Writes today's submission, overwriting one there, then loads it.

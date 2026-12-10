@@ -9,12 +9,23 @@ key, the rows it is made with. What a dataset fills its rows with is its subclas
 import csv
 import os
 from abc import ABC, abstractmethod
+from datetime import datetime
 from pathlib import Path
 
 from _shared.core.warehouse import bronze_columns
 
 # the reading_status of a row not done yet: every row is made with it. every dataset of a web app has reading_status
 IN_PROGRESS = "in_progress"
+
+
+def format_date_time(date_time: datetime) -> str:
+    """A date_time as every web app's csv writes it: ISO 8601 to the microsecond, with its offset, such as +01:00,
+    TIMEZONE's when it was set, summer time included.
+
+    - every row alike: isoformat without timespec drops the microseconds when they are 0
+    - staging casts it to the microsecond, and takes local_date from the start of its text
+    """
+    return date_time.isoformat(timespec="microseconds")
 
 
 class WorkInProgressCsv(ABC):

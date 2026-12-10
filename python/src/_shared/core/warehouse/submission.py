@@ -12,6 +12,7 @@ nothing of how it is shown, nor of how the file is written (the web app's own).
 import asyncio
 import logging
 import shutil
+from abc import ABC, abstractmethod
 from collections.abc import Callable
 from pathlib import Path
 
@@ -31,7 +32,7 @@ def get_submit_dir(dataset: str) -> Path:
     return USER_FILES_MOUNT / dataset
 
 
-class Submission:
+class Submission(ABC):
     """One submission of a file of the dataset, named file_name in its folder of the user files, and its load.
 
     - key: what runs one load at a time, unique across the web apps: <dataset>/<name>, such as
@@ -39,6 +40,7 @@ class Submission:
     - target: the file, get_submit_dir/file_name, written by the web app before start_load, such as a copy of its
       draft (copy)
     - on_published: called once the load is published
+    - each subclass writes its file (write): one without it cannot be made
     """
 
     def __init__(self, key: str, dataset: str, file_name: str, on_published: Callable[[], None] = lambda: None) -> None:
@@ -58,6 +60,14 @@ class Submission:
         - kept once the load ends: the steps it ended with
         """
         return self._steps
+
+    @abstractmethod
+    def write(self) -> None:
+        """Writes the file to target, overwriting one there, before start_load. The subclass's.
+
+        - OSError: a file could not be written
+        - ValueError: what is written is not ready, such as a draft not of today
+        """
 
     def copy(self, source: Path) -> None:
         """Copies source to target as it is, such as the web app's draft, overwriting a file there. Makes the folder
