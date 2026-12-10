@@ -60,7 +60,7 @@ class WorkInProgressGrid(ui.aggrid):
 
         - a convenience for the person typing, not a check of the data: staging judges it
         """
-        return text
+        return True
 
     def show_failures(self, failures: list[FailuresFeedbackRow]) -> None:
         """Highlights the failures of the load of the submission, the ones before gone, the grid drawn again from the
