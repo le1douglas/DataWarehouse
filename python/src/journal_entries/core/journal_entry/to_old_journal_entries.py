@@ -5,6 +5,8 @@ The old format has no spot, bench or reading_status:
 - a spot is told only by its place in its room, so the rows are in the walk's order
 - a room with every entry skipped has no row, as a skipped room had none
 - a skipped entry in a room with a measured one has a row, with 0 for ml, ec, ph and temp
+- an entry in_progress has no row, as it was not taken: only with always allow review set, as a walk is otherwise
+  complete
 """
 
 import csv
@@ -12,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from _shared.settings import TIMEZONE
-from journal_entries.core.journal_entry.journal_entry import SKIPPED
+from journal_entries.core.journal_entry.journal_entry import IN_PROGRESS, SKIPPED
 from journal_entries.core.journal_entry.journal_entry_csv import NOT_AVAILABLE
 from journal_entries.settings import WalkSettings
 
@@ -36,8 +38,9 @@ OLD_CSV_COLUMNS = (
 def write_old_journal_entries(rows: list[dict[str, str]], walk: WalkSettings, target: Path) -> None:
     """Writes the rows of the new csv to target in the old format, overwriting a file there. Makes the folder of
     target when missing."""
-    measured_rooms = {row["room"] for row in rows if row["reading_status"] != SKIPPED}
-    kept = [row for row in rows if row["room"] in measured_rooms]
+    taken = [row for row in rows if row["reading_status"] != IN_PROGRESS]
+    measured_rooms = {row["room"] for row in taken if row["reading_status"] != SKIPPED}
+    kept = [row for row in taken if row["room"] in measured_rooms]
     kept.sort(key=lambda row: _walk_position(row, walk))
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("w", newline="") as file:

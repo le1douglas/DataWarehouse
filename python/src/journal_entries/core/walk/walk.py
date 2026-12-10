@@ -13,8 +13,9 @@ class Walk:
     """Every journal entry of the walk, the open room, the selected entry, and every write of the csv.
 
     - entries: one per absolute position, in walk order: rooms in their order, in each every spot of a bench, then
-      the next bench (WalkSettings). read from the csv when the walk is made, an empty one where it has none, then
-      the source of truth: the csv is written from it after each confirm, skip and delete
+      the next bench (WalkSettings). read from the csv's rows when the walk is made, every position there from the
+      start. each confirm, skip and delete writes its own row, then takes the entry written in its list
+    - what it keeps of its own is the page's: what is typed in an entry not confirmed, and the pen's live values
     - a room is the entries with its name: there is no room object
     - open_room: the name of the room shown and worked on, set only by go_to_room
     - selected: the absolute position of the entry being measured, or None. set only by select: an unconfirmed
@@ -25,13 +26,7 @@ class Walk:
     def __init__(self, settings: WalkSettings, journal: JournalEntryCsv) -> None:
         self.rooms = settings.rooms
         self.journal = journal
-        confirmed = journal.read_entries()
-        self.entries: dict[AbsolutePosition, JournalEntry] = {}
-        for room in settings.rooms:
-            for bench in settings.benches:
-                for spot in settings.spots:
-                    position = (room, bench, spot)
-                    self.entries[position] = confirmed.get(position) or JournalEntry(spot, room=room, bench=bench)
+        self.entries: dict[AbsolutePosition, JournalEntry] = journal.read_entries()
         self.open_room = ""
         self.selected: AbsolutePosition | None = None
         # the first room of the list, for now
@@ -144,10 +139,10 @@ class Walk:
         return self.journal.read_text()
 
     def _write(self, entry: JournalEntry) -> None:
-        """Puts the entry in the list in place of the one at its position, then writes the csv again from the
-        list."""
+        """Writes the entry to its row of the csv, then puts it in the list in place of the one at its position: a
+        write that fails leaves the list as it was."""
+        self.journal.write_entry(entry)
         self.entries[entry.get_absolute_position()] = entry
-        self.journal.write_entries(self.entries.values())
 
     def _select_next(self) -> None:
         """The next unconfirmed entry of the open room after the one just confirmed, round the room as the right

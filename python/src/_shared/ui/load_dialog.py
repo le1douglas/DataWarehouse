@@ -30,7 +30,7 @@ class LoadDialog(ui.dialog):
     - the steps read from the submission while open, drawn again only when they changed
     - a load not published: closed by the page, which shows why
     - a published one: stays open with Upload successful, its replaced rows when there are any, and Done (on_done), such
-      as back to the home page after a walk's csv is emptied
+      as back to the home page after a walk's csv is removed
     """
 
     def __init__(self, on_done: Callable[[], None]) -> None:

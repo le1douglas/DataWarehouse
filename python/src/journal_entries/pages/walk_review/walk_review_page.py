@@ -27,7 +27,7 @@ def draw_walk_review_page(name: str) -> None:
     if name not in WALKS:
         ui.navigate.to("/journal_entries")
         return
-    journal = JournalEntryCsv(get_work_in_progress_csv_path(name))
+    journal = JournalEntryCsv(get_work_in_progress_csv_path(name), WALKS[name])
     # reviewed only when submitted: a walk not complete goes back to its page, but with always allow review set
     if not is_submit_allowed(name, journal):
         ui.navigate.to(f"/journal_entries/{name}")
@@ -60,7 +60,7 @@ def draw_walk_review_page(name: str) -> None:
     async def show_load(submission: Submission) -> None:
         """The load dialog open until the submission's load ends, then what it ended with.
 
-        - published: the dialog stays open, its Done back to the home page. the Submission has emptied the csv, so
+        - published: the dialog stays open, its Done back to the home page. the Submission has removed the csv, so
           the page has nothing left to show
         - anything else: the dialog closed, the load's state and its failures of the file in the report box, its
           failures of the rows in the grid, to be fixed and submitted again

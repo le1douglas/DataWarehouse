@@ -4,7 +4,7 @@ of how it is shown.
 - the csv copied to SUBMIT_DIR, named by today and the walk, <yyyy-mm-dd>-<walk>.csv
 - temporary: the same csv in the old format too, in OLD_SUBMIT_DIR under the same name
 - only once both are written, the submission is loaded: the shared Submission's (_shared/core/warehouse/submission.py)
-- published: the csv is emptied for the walk's next pass. anything else: it stays, to be fixed and submitted again
+- published: the csv is removed, for the walk's next pass. anything else: it stays, to be fixed and submitted again
 - one load per walk at a time, found again by a page opened while it runs (get_running_submission)
 """
 
@@ -38,7 +38,7 @@ class WalkSubmission(Submission):
 
     def __init__(self, walk_name: str, journal: JournalEntryCsv) -> None:
         file_name = f"{datetime.now(TIMEZONE):%Y-%m-%d}-{walk_name}.csv"
-        super().__init__(_get_key(walk_name), DATASET, SUBMIT_DIR / file_name, on_published=journal.empty)
+        super().__init__(_get_key(walk_name), DATASET, SUBMIT_DIR / file_name, on_published=journal.delete)
         self._walk_name = walk_name
         self._journal = journal
         self.old_target = OLD_SUBMIT_DIR / file_name

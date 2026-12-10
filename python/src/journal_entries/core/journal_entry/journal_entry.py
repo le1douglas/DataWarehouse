@@ -18,7 +18,7 @@ METRICS = ("ph", "ec", "temperature")
 # the reading_status values the app writes, of those the warehouse accepts. not unreliable, for now
 MEASURED = "measured"
 SKIPPED = "skipped"
-# the reading_status of an entry not confirmed yet: never written, as the csv holds only confirmed entries
+# the reading_status of an entry not confirmed yet: written with its key only (journal_entry_csv.py)
 IN_PROGRESS = "in_progress"
 # a live value not received from the pen yet, told apart from None, a value the pen has not got
 NOT_RECEIVED = ""

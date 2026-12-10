@@ -1,20 +1,20 @@
-"""The csv of the journal entries confirmed, of every room: written from the walk's list, which reads it when the
-page opens.
+"""The csv of a walk's journal entries: one row per absolute position of the walk, from the start, what the walk page
+reads and writes, the review grid edits, and Submit copies as it is.
 
-Everything of the file's format is here: the columns, n.a, the date_time with its offset.
+Everything of the file's format is here: the columns, n.a, the date_time with its offset, the reading_status.
 What a journal entry holds is journal_entry.py: the csv writes it as it is. Its ml and live values are text already,
 the decimals of the pen's included: only None is n.a, so a row read and written again is unchanged.
 """
 
 import csv
 import shutil
-from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 
 from _shared.core.warehouse import bronze_columns
 from _shared.settings import TIMEZONE
-from journal_entries.core.journal_entry.journal_entry import METRICS, AbsolutePosition, JournalEntry
+from journal_entries.core.journal_entry.journal_entry import IN_PROGRESS, METRICS, AbsolutePosition, JournalEntry
+from journal_entries.settings import WalkSettings
 
 # the dataset of the csv: its bronze table is brnz_journal_entries, and its submission a load of it (walk_submission.py)
 DATASET = "journal_entries"
@@ -25,28 +25,37 @@ NOT_AVAILABLE = "n.a"
 
 
 class JournalEntryCsv:
-    """The csv at path: one row per journal entry confirmed, at most one per absolute position.
+    """The csv at path of the walk: one row per absolute position of the walk, in walk order.
 
-    It holds one walk, one csv for each: emptied once the review page has submitted it. Made with its header when
-    missing. Only this app works on it, one visitor at a time, so nothing guards against another program or writer.
-    A few rows on a local disk, so it is read and written in the event loop.
-    - the walk page writes it whole, from its list. the review page sets values in place
+    It holds one walk, one csv for each: removed once the review page has submitted it. Made when missing with every
+    row in_progress, its values empty: a walk starts empty. Only this app works on it, one visitor at a time, so
+    nothing guards against another program or writer. A few rows on a local disk, so it is read and written in the
+    event loop.
+    - a row in_progress holds its key only: what is typed in its card is the page's, until it is confirmed or skipped
+    - the walk page writes one row at a time, by its key. the review page sets values in place
     """
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, walk: WalkSettings) -> None:
         self.path = path
+        self._walk = walk
 
     def read_entries(self) -> dict[AbsolutePosition, JournalEntry]:
-        """Every journal entry of the csv, confirmed, by absolute position.
+        """Every journal entry of the csv, by absolute position, in the csv's order: the walk's.
 
         - assumed, not checked: each absolute position is of the walk, and once only
         """
         entries = (_parse_row(row) for row in self._read_rows())
         return {entry.get_absolute_position(): entry for entry in entries}
 
-    def write_entries(self, entries: Iterable[JournalEntry]) -> None:
-        """Writes the csv again from the confirmed entries, in the order given: the walk's. The others left out."""
-        self._write_rows([_format_row(entry) for entry in entries if entry.is_confirmed()])
+    def write_entry(self, entry: JournalEntry) -> None:
+        """Writes the entry to its row, found by its absolute position, by writing the csv again. The other rows as
+        they were.
+
+        - confirmed or skipped: every value of it. in_progress: its key only, every other value empty
+        """
+        rows = self._read_rows()
+        _find_row(rows, entry.get_absolute_position()).update(_format_row(entry))
+        self._write_rows(rows)
 
     def read_rows(self) -> list[dict[str, str]]:
         """Every row as it is on disk, every value as text."""
@@ -61,13 +70,8 @@ class JournalEntryCsv:
         if column not in EDITABLE_COLUMNS:
             raise ValueError(f"{column} is not a column to set")
         rows = self._read_rows()
-        for row in rows:
-            if get_row_absolute_position(row) == position:
-                row[column] = value
-                self._write_rows(rows)
-                return
-        room, bench, spot = position
-        raise ValueError(f"no row for room {room}, bench {bench}, spot {spot}")
+        _find_row(rows, position)[column] = value
+        self._write_rows(rows)
 
     def read_text(self) -> str:
         """The csv as it is on disk, made with its header when missing."""
@@ -80,9 +84,9 @@ class JournalEntryCsv:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(self.path, target)
 
-    def empty(self) -> None:
-        """Removes every row: the header alone, for the walk's next pass."""
-        self._write_rows([])
+    def delete(self) -> None:
+        """Removes the file: the next read makes it again, every row in_progress, for the walk's next pass."""
+        self.path.unlink(missing_ok=True)
 
     def _read_rows(self) -> list[dict[str, str]]:
         self._create()
@@ -101,13 +105,19 @@ class JournalEntryCsv:
     def _create(self) -> None:
         if not self.path.exists():
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(",".join(get_csv_columns()) + "\n")
+            self._write_rows([_make_empty_row(position) for position in get_absolute_positions(self._walk)])
 
 
 def get_csv_columns() -> tuple[str, ...]:
     """The columns of the csv, in its order: those of dw_bronze.brnz_journal_entries, read when the app started
     (bronze_columns)."""
     return bronze_columns.get(DATASET)
+
+
+def get_absolute_positions(walk: WalkSettings) -> list[AbsolutePosition]:
+    """Every absolute position of the walk, in walk order: rooms in their order, in each every spot of a bench, then
+    the next bench."""
+    return [(room, bench, spot) for room in walk.rooms for bench in walk.benches for spot in walk.spots]
 
 
 def get_row_absolute_position(row: dict[str, str]) -> AbsolutePosition:
@@ -123,8 +133,30 @@ def format_value(value: str | None) -> str:
     return NOT_AVAILABLE if value is None else value
 
 
+def _find_row(rows: list[dict[str, str]], position: AbsolutePosition) -> dict[str, str]:
+    """The row of the absolute position, among rows."""
+    for row in rows:
+        if get_row_absolute_position(row) == position:
+            return row
+    room, bench, spot = position
+    raise ValueError(f"no row for room {room}, bench {bench}, spot {spot}")
+
+
+def _make_empty_row(position: AbsolutePosition) -> dict[str, str]:
+    """The row of a position not confirmed yet: its key, in_progress, every other value empty."""
+    room, bench, spot = position
+    return dict.fromkeys(get_csv_columns(), "") | {
+        "reading_status": IN_PROGRESS,
+        "room": room,
+        "bench": bench,
+        "spot": spot,
+    }
+
+
 def _format_row(entry: JournalEntry) -> dict[str, str]:
-    """The row of a confirmed entry, every value as text: None is n.a."""
+    """The row of an entry, every value as text: None is n.a. Not confirmed: its key only, as a new row."""
+    if not entry.is_confirmed():
+        return _make_empty_row(entry.get_absolute_position())
     row = {
         # ISO 8601 with its offset, such as +01:00: TIMEZONE's when it was stamped, summer time included
         "date_time": entry.date_time.isoformat(timespec="microseconds"),
@@ -143,7 +175,13 @@ def _format_row(entry: JournalEntry) -> dict[str, str]:
 
 
 def _parse_row(row: dict[str, str]) -> JournalEntry:
-    """The journal entry of a row: n.a becomes None, the ml and live values stay text as they are."""
+    """The journal entry of a row: n.a becomes None, the ml and live values stay text as they are.
+
+    - in_progress: a new entry of its position, its date_time none. any value a review set in it is not read, as the
+      walk page fills it
+    """
+    if row["reading_status"] == IN_PROGRESS:
+        return JournalEntry(row["spot"], room=row["room"], bench=row["bench"])
     live = {metric: _parse_value(row[metric]) for metric in METRICS}
     return JournalEntry(
         spot=row["spot"],

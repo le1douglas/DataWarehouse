@@ -55,7 +55,7 @@ def draw_walk_page(name: str) -> None:
     ui.query(".nicegui-content").classes("h-screen")
 
     # local to the page. one visitor at a time works on the csv
-    walk = Walk(WALKS[name], JournalEntryCsv(get_work_in_progress_csv_path(name)))
+    walk = Walk(WALKS[name], JournalEntryCsv(get_work_in_progress_csv_path(name), WALKS[name]))
 
     def move_room(step: int) -> None:
         """Moves to the room step rooms away: what is typed in every card is kept, so nothing to ask."""

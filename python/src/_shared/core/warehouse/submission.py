@@ -2,7 +2,7 @@
 nothing of how it is shown, nor of how the file is written (the web app's own).
 
 - only once the file is written, the submission is loaded, a run of load_dataset
-- published: on_published is called, such as a walk's csv emptied. anything else: the file stays, to be fixed and
+- published: on_published is called, such as a walk's csv removed. anything else: the file stays, to be fixed and
   submitted again
 - the load is the server's, not the page's: one per key at a time, found again by a page opened while it runs
   (get_running_submission)
