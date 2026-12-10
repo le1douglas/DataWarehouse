@@ -16,8 +16,8 @@ MEASURED = "measured"
 SKIPPED = "skipped"
 # the two halves of a room, each a row: left on benches 1 to 3, right on 5 to 7
 ROOM_SIDES = ("left", "right")
-# the decimal separator of the draft, the one staging reads: what the grid makes of a , typed (readings_grid.py)
-DECIMAL_SEPARATOR = "."
+# the decimal separator of the draft, the one staging reads: a , set becomes it (_format_value)
+_DECIMAL_SEPARATOR = "."
 
 # the draft's name, grosens_readings/draft.csv: one file, whatever the day
 DRAFT_NAME = "draft"
@@ -40,7 +40,6 @@ class GrosensReadingsCsv(WorkInProgressCsv):
 
     # its bronze table is brnz_grosens_readings, and its submission a load of it (grosens_readings_submission.py)
     DATASET = "grosens_readings"
-    EDITABLE_COLUMNS = ("ec_min", "ec_max", "wc_min", "wc_max")
     KEY_COLUMNS = ("room", "room_side")
 
     def __init__(self, day: date) -> None:
@@ -72,9 +71,14 @@ class GrosensReadingsCsv(WorkInProgressCsv):
                 row |= {"reading_status": SKIPPED, "date_time": format_date_time(date_time)}
         self._write_rows(rows)
 
+    def _format_value(self, value: str) -> str:
+        """A , becomes ., the separator staging reads: a Dutch keyboard's number pad types ,. Every value of the row is
+        a number."""
+        return value.replace(",", _DECIMAL_SEPARATOR)
+
     def _complete_row(self, row: dict[str, str]) -> None:
         """The row measured, date_time now, while a value of it is there. in_progress, date_time empty, once none is."""
-        if any(row[column] for column in self.EDITABLE_COLUMNS):
+        if any(row[column] for column in self.get_value_columns()):
             row |= {"reading_status": MEASURED, "date_time": format_date_time(datetime.now(TIMEZONE))}
         else:
             row |= {"reading_status": IN_PROGRESS, "date_time": ""}

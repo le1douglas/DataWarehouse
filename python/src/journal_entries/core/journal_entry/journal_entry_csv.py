@@ -30,8 +30,6 @@ class JournalEntryCsv(WorkInProgressCsv):
 
     # its bronze table is brnz_journal_entries, and its submission a load of it (walk_submission.py)
     DATASET = "journal_entries"
-    # the columns a review may set: every other stays as the app wrote it
-    EDITABLE_COLUMNS = ("ml", "ec", "ph", "temperature", "remarks")
     # the absolute position: which journal entry of the walk it is
     KEY_COLUMNS = ("room", "bench", "spot")
 

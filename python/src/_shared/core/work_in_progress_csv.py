@@ -16,6 +16,8 @@ from _shared.core.warehouse import bronze_columns
 
 # the reading_status of a row not done yet: every row is made with it. every dataset of a web app has reading_status
 IN_PROGRESS = "in_progress"
+# a row's state and when it was set, in every dataset of a web app: set by the app, never a value of the row
+_STATE_COLUMNS = ("reading_status", "date_time")
 
 
 def format_date_time(date_time: datetime) -> str:
@@ -36,14 +38,13 @@ class WorkInProgressCsv(ABC):
       value empty
     - only the web app works on it, one visitor at a time, so nothing guards against another program or writer. a few
       rows on a local disk, so it is read and written in the event loop
-    - each subclass sets DATASET, EDITABLE_COLUMNS and KEY_COLUMNS, and gives the keys of its unit (get_keys): one
-      without them cannot be made
+    - each subclass sets DATASET and KEY_COLUMNS, and gives the keys of its unit (get_keys): one without them cannot
+      be made
+    - every column can be set (update_value): which ones a person edits is the page's
     """
 
     # the dataset of the csv: its columns are those of its bronze table, brnz_<dataset>
     DATASET: str
-    # the columns a value is set in (update_value): every other is the row's key, or set by the app
-    EDITABLE_COLUMNS: tuple[str, ...]
     # the columns that find a row, such as room and room_side
     KEY_COLUMNS: tuple[str, ...]
 
@@ -55,6 +56,12 @@ class WorkInProgressCsv(ABC):
         """The columns of the csv, in its order: those of dw_bronze.brnz_<dataset>, read when the app started
         (bronze_columns)."""
         return bronze_columns.get(cls.DATASET)
+
+    @classmethod
+    def get_value_columns(cls) -> tuple[str, ...]:
+        """The columns of a row's values, in the csv's order: every column but its key, reading_status and date_time.
+        Each empty in a new row (_make_initial_row), so a row holds a value when one of them is set."""
+        return tuple(column for column in cls.get_columns() if column not in (*cls.KEY_COLUMNS, *_STATE_COLUMNS))
 
     @classmethod
     def get_key(cls, row: dict[str, str]) -> tuple[str, ...]:
@@ -81,14 +88,13 @@ class WorkInProgressCsv(ABC):
         """Sets the value of the column in the row of the key, as it is given, by writing the csv again. Returns the
         row as written. The other rows as they were.
 
-        - only the EDITABLE_COLUMNS
+        - any column
+        - the value as the subclass writes it, such as a decimal separator (_format_value)
         - the row then completed by the subclass, such as its reading_status (_complete_row)
         """
-        if column not in self.EDITABLE_COLUMNS:
-            raise ValueError(f"{column} is not a column to set")
         rows = self.read_rows()
         row = self._find_row(rows, key)
-        row[column] = value
+        row[column] = self._format_value(value)
         self._complete_row(row)
         self._write_rows(rows)
         return row
@@ -96,6 +102,10 @@ class WorkInProgressCsv(ABC):
     def delete(self) -> None:
         """Removes the file: the next read makes it again, new."""
         self.path.unlink(missing_ok=True)
+
+    def _format_value(self, value: str) -> str:
+        """A value set as the csv writes it: as it is given, unless the subclass says otherwise."""
+        return value
 
     def _complete_row(self, row: dict[str, str]) -> None:
         """What a value set changes in the rest of its row: nothing, unless the subclass says so."""

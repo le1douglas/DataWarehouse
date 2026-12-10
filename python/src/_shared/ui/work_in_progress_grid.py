@@ -21,9 +21,9 @@ class WorkInProgressGrid(ui.aggrid):
       moved, so the place is enough
     - the headers the csv's names, not AG Grid's capitalized ones: the names the failure tooltip uses
     - every column in the width, sharing it
-    - the EDITABLE_COLUMNS edited, the others greyed out
+    - a row's values edited (get_value_columns), the others greyed out: its key, reading_status and date_time
     - each edit written to the draft at once, its row shown again as written, such as the reading_status and date_time
-      GroSens sets. nothing checked, staging judges it: a cell takes only what validate_cell_input makes a value of
+      GroSens sets. nothing checked, staging judges it: a cell takes only what validate_cell_input lets through
     - the draft read when the page is drawn, and again when failures are shown: a change made in another tab shows
       then, or on a reload
     - the failures of a load: each cell its test names highlighted, or the whole row when it names none, each cell's
@@ -36,7 +36,7 @@ class WorkInProgressGrid(ui.aggrid):
         self._tooltip = FailureTooltip()
         super().__init__(
             {
-                "columnDefs": [_define_column(column, draft.EDITABLE_COLUMNS) for column in draft.get_columns()],
+                "columnDefs": [_define_column(column, draft.get_value_columns()) for column in draft.get_columns()],
                 "rowData": draft.read_rows(),
                 "defaultColDef": {
                     "sortable": False,
@@ -54,9 +54,9 @@ class WorkInProgressGrid(ui.aggrid):
         )
         self.on("cellValueChanged", self._write_value)
 
-    def validate_cell_input(self, text: str) -> str | None:
-        """The value to write for a text typed in a cell, or None when the cell is put back as it was: the text as it
-        is, unless the subclass says otherwise.
+    def validate_cell_input(self, text: str) -> bool:
+        """Whether a text typed in a cell is written, or the cell put back as it was: written, unless the subclass
+        says otherwise.
 
         - a convenience for the person typing, not a check of the data: staging judges it
         """
@@ -92,29 +92,24 @@ class WorkInProgressGrid(ui.aggrid):
         self.update()
 
     def _write_value(self, event: events.GenericEventArguments) -> None:
-        """Writes the value typed to its row of the draft, as validate_cell_input makes it, then shows the row as
-        written.
+        """Writes the value typed to its row of the draft, then shows the row as written, such as GroSens' 2,5 as 2.5.
 
         - a cell emptied is an empty string: the grid's valueParser
-        - not a value: the cell put back as it was, nothing written
-        - a value validate_cell_input changes, such as GroSens' 2,5: the cell set to it, which writes it, as a change of
-          its own
+        - refused by validate_cell_input: the cell put back as it was, nothing written
         """
         row = event.args["data"]
         grid_row_id = event.args["rowId"]
         column = event.args["colId"]
         typed = event.args["newValue"]
-        value = self.validate_cell_input(typed)
-        if value != typed:
-            shown = event.args["oldValue"] if value is None else value
-            self.run_row_method(grid_row_id, "setDataValue", column, shown)
+        # setData, not setDataValue: no cellValueChanged, so nothing written again
+        if not self.validate_cell_input(typed):
+            self.run_row_method(grid_row_id, "setData", row | {column: event.args["oldValue"]})
             return
         try:
-            written = self._draft.update_value(self._draft.get_key(row), column, value)
+            written = self._draft.update_value(self._draft.get_key(row), column, typed)
         except (OSError, ValueError) as error:
             ui.notify(f"Not written: {error}", type="negative")
             return
-        # setData, not setDataValue: no cellValueChanged, so not written again
         self.run_row_method(grid_row_id, "setData", written)
 
 
@@ -126,8 +121,8 @@ def _make_context(
     return {"cellClasses": cell_classes, "rowClasses": row_classes, "tooltipKeys": tooltip_keys}
 
 
-def _define_column(column: str, editable_columns: tuple[str, ...]) -> dict:
-    """The column of the grid, under the csv's name: edited when it is editable, greyed out when not."""
-    if column in editable_columns:
+def _define_column(column: str, value_columns: tuple[str, ...]) -> dict:
+    """The column of the grid, under the csv's name: edited when it holds a row's values, greyed out when not."""
+    if column in value_columns:
         return {"field": column, "headerName": column, "editable": True}
     return {"field": column, "headerName": column, "editable": False, "cellStyle": {"opacity": "0.5"}}
