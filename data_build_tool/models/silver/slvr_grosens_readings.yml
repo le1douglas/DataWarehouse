@@ -2,7 +2,7 @@
 models:
   - name: slvr_grosens_readings
     description: The published GroSens readings, the day's min and max EC and WC, one row per flowering room side
-                per day, empty ones included. A load is added only when staging passes every data test, and
+                per day, skipped ones included. A load is added only when staging passes every data test, and
                 replaces the rows with the same local_date, room and room_side, a day submitted again included.
     config:
       # the business key, declared only here. used by:
@@ -12,15 +12,19 @@ models:
       # - local_date, room and room_side: one row per room side per day, the source's day
       #   - a day submitted again replaces each of its rows whole, even with fewer values: the lost ones stay in
       #     bronze
-      #   - an empty row is kept, so it replaces the side's earlier row of the day; gold drops it
-      #   - date_time is not in it: a day submitted again has a new time
+      #   - a skipped row is kept, so it replaces the side's earlier row of the day
+      #   - date_time is not in it: each row has its own time
       unique_key: [local_date, room, room_side]
     columns:
       - name: row_id
         description: The key, assigned by bronze when the reading was received.
+      - name: reading_status
+        description: measured (a value of the room side was typed) or skipped (none typed, so skipped on
+                    purpose, A skipped row has no values)
       - name: date_time
-        description: When the day was submitted by the web app, with the offset and to the second as the csv sends
-                    it. Not when GroSens measured, as the values are the day's min and max.
+        description: When a value of the row was last typed in the web app, or when Submit skipped it, with the
+                    offset and to the second as the csv sends it. Not when GroSens measured, as the values are the
+                    day's min and max.
       - name: local_date
         description: The day of the readings, date_time's day as the source wrote it, in the source's own zone,
                     such as 2026-12-09 from 2026-12-09T14:05:12+01:00. Not always date_time's day in

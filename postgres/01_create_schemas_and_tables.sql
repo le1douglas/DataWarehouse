@@ -39,9 +39,10 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_load_metadata_columns (
 -- the data as the source sent it:
 -- - all text and nullable: every rule is a dbt data test, which reports the row instead of failing the insert
 -- - the load metadata columns from brnz_load_metadata_columns
+-- - a dataset a web app writes: reading_status its first column, so the first of the file's (CLAUDE.md, Data rules)
 CREATE TABLE IF NOT EXISTS dw_bronze.brnz_journal_entries (
-    date_time TEXT,
     reading_status TEXT,
+    date_time TEXT,
     device TEXT,
     room TEXT,
     bench TEXT,
@@ -68,6 +69,7 @@ CREATE TABLE IF NOT EXISTS dw_bronze.brnz_plants_batches (
 
 
 CREATE TABLE IF NOT EXISTS dw_bronze.brnz_grosens_readings (
+    reading_status TEXT,
     date_time TEXT,
     room TEXT,
     room_side TEXT,

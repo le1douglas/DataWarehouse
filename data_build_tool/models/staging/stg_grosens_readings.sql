@@ -1,6 +1,6 @@
 -- the GroSens readings, typed. the csv is written by a program of ours, the grosens_readings web app, so only this
 -- is mapped:
--- - empty to null: a value the user did not type, or a room side sent with no value at all
+-- - empty to null: a value the user did not type, or a room side skipped
 -- date_time is taken with the offset the csv sends, such as +01:00: one without fails not_null
 -- anything else is an upstream fault and fails a data test
 with
@@ -16,6 +16,7 @@ with
     nullify_empty as (
         select
             row_id,
+            nullif(reading_status, '') as reading_status,
             nullif(date_time, '') as date_time,
             nullif(room, '') as room,
             nullif(room_side, '') as room_side,
@@ -34,6 +35,7 @@ with
     assign_local_date as (
         select
             nullify_empty.row_id,
+            nullify_empty.reading_status,
             nullify_empty.date_time,
             left(nullify_empty.date_time, 10) as local_date,
             nullify_empty.room,

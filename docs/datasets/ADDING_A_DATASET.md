@@ -82,13 +82,17 @@ Claude copies the form to `docs/datasets/<DATASET>.md`, fills in what the sample
 
 - What one screen shows, and what one Submit sends (a walk, a day).
 - What the app maps without a word (GroSens: `,` to `.`), and what it does with a keystroke it refuses.
-- What the app stamps itself (`date_time`), and to what precision.
+- **The row's status, `reading_status`**: every dataset a web app writes has one, the first column of its own bronze table, so the first of the file's (CLAUDE.md, Data rules). The draft holds every row of what one Submit sends from the start, each `in_progress` until it is done, and Submit sends no `in_progress` row (`.scratch/webapps-shared-code/01_csv_base_class.md`). Decided per dataset, with you:
+  - its values besides `in_progress`, `measured` and `skipped` (journal entries: `unreliable`), and what makes a row each.
+  - what each requires of the other columns (skipped: no values), each a rule of the rules table, with `reading_status` `measured` or `skipped` and the others.
+  - what the app does before Submit with a row still `in_progress` (GroSens: skipped), or whether Submit waits for none (journal entries: Review waits for a complete walk).
+- What the app sets itself (`date_time`, `reading_status`), and to what precision.
 - Which day a submission belongs to, and what a second Submit of it replaces.
 
 #### The output
 
 - **Readers**: who reads it and how (Excel, Power BI, an app, OpenMetadata).
-- **Gold**: a dimension (it describes a thing: `dim_plants_batches`) or a fact (it records what happened: `fct_journal_entries`), and which rows reach it (GroSens: rows with at least one value).
+- **Gold**: a dimension (it describes a thing: `dim_plants_batches`) or a fact (it records what happened: `fct_journal_entries`), and which rows reach it. A web app's: every row, skipped included, with `reading_status` (journal entries, GroSens).
 - **Precision in gold**: times truncated, decimals rounded (`journal_entries`: to the second, `numeric(4,2)`).
 - **Existing gold models it changes**: as `plants_batches` gives `fct_journal_entries` its `pp_number`, as GroSens fills the daily sheet's placeholders. For each: what it shows when only one of its datasets has rows.
 - **Messages**: who fixes a refused file, and the words they know: each data test's `description` is what they read.
@@ -330,6 +334,7 @@ To work out when a dataset needs it, then added here:
 
 What following this guide changed, newest first: the date, the dataset, the step, what was wrong.
 
+- 2026-12-10, `grosens_readings`, steps 1.1 (The web app, The output): GroSens had no row status, and an empty row stood for a side not read. Now every dataset a web app writes has `reading_status`, decided with you in phase 1, and its skipped rows reach gold.
 - 2026-12-09, `grosens_readings`, steps 2.4, 2.6, 2.7 and 3.2: what building it showed, folded in from its log: `accepted_range`'s `inclusive`, the tests of a pair of columns, no `: ` in a description, the staging models' sqlfluff findings, the test files' script, what a web app reuses and writes itself.
 - 2026-12-09, `grosens_readings`, steps 2.2 and 3.2: the `webapps` container mounted one folder per dataset, so a new dataset needed a bind in `docker/compose.yaml` before its first Submit. Now it mounts the whole user files folder (the user's choice): a new dataset changes nothing in compose.
 - 2026-12-09, `grosens_readings`, the whole guide: 15 steps in a row, the web app beside them, one step at a time. The web app came before bronze (a column list of its own, switched later, and no Submit to test against), gold's rounding contradicted staging's ranges (`0.001` passed, `0.00` in gold), and the daily sheet hid the new rows without journal entries. Now six phases, each from your go to a gate: every layer designed first, then built bronze to silver, web app, gold, readers; a step of odd input (2.8) and a check of the gold models it changes (5.1).

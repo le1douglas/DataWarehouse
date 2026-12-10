@@ -18,6 +18,7 @@ Built before the guide had phases: the web app came first, then bronze to silver
 Open:
 - the web app's digits 0 to 9 only: `read_typed_value` refuses `３` and `٤٥` when called, but the page still took `５` and `٦` after a restart of the `webapps` container, which seems not to run the repo's code. To check on Windows.
 - commit, merge, release, and the first Submit on prod (phase 6).
+- 2026-12-10: `reading_status`, and `date_time` set per row in the draft (Decisions). Built on dev: the DDL (journal entries' `reading_status` moved first too), staging (rules 11 to 13), silver, the test files (`reading_status` added, `test_12_reading_status.csv`), dev reset. Test loads as expected. To build: the web app, gold.
 
 ## The file
 
@@ -40,14 +41,15 @@ One row is a flowering room side. Only `fct_journal_entries__daily` pivots the s
 | csv, bronze | room side, per submission | append only: a day sent twice is there twice |
 | staging | room side, of one load | `local_date` derived, values cast |
 | silver | room side, local date | the day's latest submission |
-| gold, `fct_grosens_readings` | room side, local date | rows with at least one value only, rounded |
+| gold, `fct_grosens_readings` | room side, local date | every row, skipped included, rounded |
 | `fct_journal_entries__daily` | room, day | the sides pivoted |
 
 ### Columns
 
 | column, as the header spells it | what it means | unit | type | may be empty, and when | range or allowed values | example | gold: precision |
 |---|---|---|---|---|---|---|---|
-| `date_time` | when the day was submitted, stamped by the web app on every row | | `timestamptz` | never | with its offset | `2026-12-09T14:05:12+01:00` | not in gold |
+| `reading_status` | `measured`: a value of the row typed; `skipped`: none, set by Submit | | `text` | never | `measured`, `skipped` | `measured` | as is |
+| `date_time` | when a value of the row was last typed, or when Submit skipped it: set by the web app | | `timestamptz` | never | with its offset | `2026-12-09T14:05:12+01:00` | not in gold |
 | `local_date` (derived) | the day of the readings, the start of `date_time`'s text | | `date` | never | | `2026-12-09` | as is |
 | `room` | a flowering room | | `text` | never | a flowering room of `seed_rooms` | `1.30` | as is |
 | `room_side` | half the room | | `text` | never | `left`, `right` | `left` | as is |
@@ -60,14 +62,14 @@ Any number of decimals typed. Silver keeps what the file sends (CLAUDE.md, Data 
 
 ### Dates and times
 
-- **The format as sent**: ISO, with its offset, to the second, stamped by the web app at Submit. Without an offset it is refused.
-- **Which day counts**: the `local_date` of the submission. Read at any time of the day, as min and max cover the whole day, and always on the day itself, never the next. Gold keeps the day only: `date_time` is when the web app submitted, not when GroSens measured.
+- **The format as sent**: ISO, with its offset, to the second, set by the web app in the draft. Without an offset it is refused.
+- **Which day counts**: the `local_date` of the row, the day its values were typed or it was skipped. Read at any time of the day, as min and max cover the whole day, and always on the day itself, never the next. Gold keeps the day only: `date_time` is when the values were typed in the web app, not when GroSens measured.
 
 ### Empty and `n.a`
 
 | what is sent | what it means | allowed in |
 |---|---|---|
-| empty | that value not read that day; a row with all four empty is a side sent with no value | any value, EC and WC each both or neither. An empty row reaches silver, so it replaces that side's earlier row of the day; gold drops it |
+| empty | that value not read that day | any value, EC and WC each both or neither; all four in a skipped row. A skipped row reaches silver, so it replaces that side's earlier row of the day |
 | `n.a` | not written: the web app takes digits only | |
 
 ### Business key
@@ -95,6 +97,9 @@ Together, rules 1, 2 and 4 mean every flowering room side once.
 | 8 | WC both or neither | the same, on WC | wc_min is missing or not a number, while wc_max is there (type both or neither), and the same for wc_max | `wc_min` empty with `wc_max` there |
 | 9 | each value from 0.01 to 99 | `dbt_utils.accepted_range` on each | ec_min must be from 0.01 to 99, and the same for each | `0`, `0.004`, `100.5` |
 | 10 | min at most max | `expect_column_pair_values_A_to_be_greater_than_B_with_context`, `or_equal` | ec_min cannot be bigger than ec_max; wc_min cannot be bigger than wc_max | `ec_min` above `ec_max` |
+| 11 | `reading_status` `measured` or `skipped`, as journal entries' (without `unreliable`) | `not_null_with_context`, `expression_is_true_with_context` | reading_status is missing; reading_status is not measured or skipped | `in_progress` |
+| 12 | a skipped row has no values, as journal entries' | `expression_is_true_with_context`, `where` skipped | the room side was skipped, so ec_min, ec_max, wc_min and wc_max must be empty | skipped, `ec_min` 2.4 |
+| 13 | a measured row has EC or WC | `expression_is_true_with_context`, `where` measured | the room side was measured, so it needs EC or WC | measured, all four empty |
 
 Known hole: a value that cannot be cast passes as null when its pair is null too (`.` in both, `３` in both), the reminder of `docs/REMINDERS.md`. The web app refuses both at the keystroke.
 
@@ -106,20 +111,23 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 - **One Submit sends**: the whole day, every row.
 - **What the app changes without a word**: a `,` becomes `.` (a Dutch keyboard's number pad types `,`).
 - **A keystroke it refuses**: the cell is put back as it was, by the server, so the text typed shows for a moment. A cell takes digits 0 to 9 and one separator, `,` or `.`, with at least one digit: a lone separator is refused, `2.` and `.5` are numbers.
-- **What the app stamps itself**: `date_time`, to the second, on the submitted file only; the draft keeps it empty.
-- **Which day a submission belongs to**: the day the page was opened. A page left open past midnight refuses Submit (its draft is of another day than its `date_time` would be): open the page again. A second Submit of the day replaces the day, with no question: the grid shows what it replaces.
+- **What the app sets itself**, in the draft, values of the row like any other:
+  - `reading_status`: `in_progress` when the day's draft is made; `measured` when a value of the row is typed; back to `in_progress` when every value of the row is cleared; `skipped` at Submit, for every row still `in_progress`
+  - `date_time`, to the second: on a row each time one of its values is typed, and when Submit skips it. Empty in an `in_progress` row
+- **Which day a submission belongs to**: the day the page was opened. A second Submit of the day replaces the day, with no question: the grid shows what it replaces.
+- **Past midnight**: to decide later. A value typed after midnight in yesterday's draft would put its row on another day than the rest of its file, and so would a Submit after midnight, as it stamps the rows it skips. As built, Submit is refused past midnight.
 
 ### One page, `/grosens_readings`
 
 - The status bar: Back to the home page at its left, `GroSens readings` and the day in its center, Submit at its right.
-- A grid (AG Grid, as the review grid of journal entries): `room`, `room_side`, `ec_min`, `ec_max`, `wc_min`, `wc_max`, the headers as the csv's names, the columns sharing the width. Room and room side greyed out, not editable. The flowering rooms in the order of `seed_rooms.csv` (the morning rooms, then the afternoon ones), each `left` then `right`.
+- A grid (AG Grid, as the review grid of journal entries): every column of the csv, in its order, the values as the csv holds them, the headers as the csv's names, the columns sharing the width. Only `ec_min`, `ec_max`, `wc_min` and `wc_max` editable; the others greyed out. The flowering rooms in the order of `seed_rooms.csv` (the morning rooms, then the afternoon ones), each `left` then `right`.
 
   ```
-  room  room_side  ec_min  ec_max  wc_min  wc_max
-  1.30  left       2.4     3.15    48.5    61
-  1.30  right      2.5     3.2
-  1.29  left
-  1.29  right
+  reading_status  date_time                  room  room_side  ec_min  ec_max  wc_min  wc_max
+  measured        2026-12-09T14:05:12+01:00  1.30  left       2.4     3.15    48.5    61
+  measured        2026-12-09T14:06:40+01:00  1.30  right      2.5     3.2
+  in_progress                                1.29  left
+  in_progress                                1.29  right
   ```
 
 - Each cell edited in place, written at once. Nothing checked: staging judges.
@@ -127,13 +135,14 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 ### The day's draft
 
-- One per day, `WORK_IN_PROGRESS_MOUNT/webapps/grosens_readings_<yyyy-mm-dd>.csv`, as the walk's: it outlives a refresh, another tab and a restart. The page opens today's, made with its 40 rows, empty, when missing: a new day starts empty, and an earlier day's draft is never shown.
-- Its format is the submitted file's (bronze's columns), `date_time` empty. A line of the grid is a row, found by its room and room side.
+- One per day, `WORK_IN_PROGRESS_MOUNT/webapps/grosens_readings_<yyyy-mm-dd>.csv`, as the walk's: it outlives a refresh, another tab and a restart. The page opens today's, made with its 40 rows, `in_progress`, their values empty, when missing: a new day starts empty, and an earlier day's draft is never shown.
+- Its format is the submitted file's (bronze's columns), `reading_status` and `date_time` set as above. A line of the grid is a row, found by its room and room side.
 - Kept after a published load: the grid shows the whole day, what was submitted and what is typed since.
 
 ### Submit
 
-- Copies the day's draft, every row, `date_time` stamped now, to `USER_FILES_MOUNT/grosens_readings/<yyyy-mm-dd>.csv`, overwriting the day's file.
+- Skips every row still `in_progress` in the draft, `date_time` now: the draft is then ready.
+- Copies the day's draft as it is, every row, to `USER_FILES_MOUNT/grosens_readings/<yyyy-mm-dd>.csv`, overwriting the day's file.
 - Then the load through Airflow, in the load dialog, one at a time for the app, found again by a page opened while it runs.
 - Published: the dialog says so, with the rows replaced. The grid stays as it is.
 - Refused: the load's failures of the file above the grid, its failures of rows on the grid's cells, the file's row found by its room and room side. Fixed in place, then submitted again.
@@ -156,14 +165,14 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 ### Gold
 
 - **A fact**, `fct_grosens_readings`, of its own (Kimball), at the atomic grain: one row per room side and local date.
-- **Which rows reach it**: rows with at least one value.
+- **Which rows reach it**: every row, skipped included, with `reading_status`, as journal entries': a side skipped on purpose stays in gold. Filter on `reading_status`, as a skipped row has null values. Since 2026-12-10, not built yet: until then rows with at least one value.
 - **Its keys**: primary key `local_date, room, room_side`, `row_id` unique, foreign key `room` to `dim_rooms`.
 
 ### Existing gold models it changes
 
 | model | what changes | what it shows when only one of its datasets has rows | read by (exposure) |
 |---|---|---|---|
-| `fct_journal_entries__daily` | its placeholders replaced by `<side>_grosens_ec_min`, `_ec_max`, `_wc_min`, `_wc_max`, `numeric(4,2)`, from `fct_grosens_readings`, pivoted on `room_side` | its spine starts at the first day of any dataset it shows and ends at the Sunday of the later of today and their last day: GroSens alone gives rows from its first day, the journal entries columns empty. A day skipped is still there, its GroSens columns null, as a day sent with 40 empty rows | `excel_journal_entries_daily` |
+| `fct_journal_entries__daily` | its placeholders replaced by `<side>_grosens_ec_min`, `_ec_max`, `_wc_min`, `_wc_max`, `numeric(4,2)`, from `fct_grosens_readings`, pivoted on `room_side` | its spine starts at the first day of any dataset it shows and ends at the Sunday of the later of today and their last day: GroSens alone gives rows from its first day, the journal entries columns empty. A day skipped is still there, its GroSens columns null, as a day sent with 40 skipped rows | `excel_journal_entries_daily` |
 
 ### Messages
 
@@ -172,7 +181,7 @@ The person at the web app fixes a refused file, as for journal entries: the fail
 ## Names
 
 - **The dataset**: `grosens_readings`, the dataset's and the web app's (folder, url `/grosens_readings`).
-- **The csv header, so bronze's columns, in order**: `date_time, room, room_side, ec_min, ec_max, wc_min, wc_max`, all `TEXT`.
+- **The csv header, so bronze's columns, in order**: `reading_status, date_time, room, room_side, ec_min, ec_max, wc_min, wc_max`, all `TEXT`. `reading_status` since 2026-12-10, not built yet.
 - **Terms for `docs/GLOSSARY.md`**, in its section GroSens readings:
 
   | term | means | not |
@@ -200,7 +209,11 @@ Newest last. By the user unless said otherwise.
   - rejected: one csv row per room, split into sides in staging (two silver rows would share one `row_id`); room and local date as silver's key (the uniqueness and overwrite tests expect one row per key); a draft per submission and empty rooms left out by the web app (an empty side would not replace its earlier row)
   - the web app first, the warehouse after; the shared UI moved to `_shared/` first. Kept on `feature-1-2-0`
   - the `webapps` service mounts the whole user files folder, not one bind per dataset
-  - by Claude, confirmed: the grid's headers as the csv's names; `date_time` to the second, on the submitted file only; Submit refused past midnight; a refused keystroke put back by the server
+  - by Claude, confirmed: the grid's headers as the csv's names; `date_time` to the second; a refused keystroke put back by the server
+  - 2026-12-10, not built yet: the draft is the web app's source of truth, every row from the start, a row's state in its values (`.scratch/webapps-shared-code/01_csv_base_class.md`). Submit copies the draft as it is. Past midnight to decide later
+  - 2026-12-10, not built yet: `reading_status`, as journal entries': `in_progress` when the draft is made, `measured` when a value is typed, back to `in_progress` when every value is cleared, `skipped` at Submit for every row still `in_progress`, which makes the draft ready. Staging accepts `measured` and `skipped` only; a skipped row has no values, a measured row EC or WC. The first column of its bronze table, so of the header, as in every web app's dataset (CLAUDE.md); not in `brnz_load_metadata_columns`, as a dataset no web app writes has none. The grid shows every column of the csv, in its order, the four values the only ones editable. Silver keeps it
+  - 2026-12-10, not built yet: `date_time` a value of the row, set in the draft on each value typed and when Submit skips the row, no longer stamped at Submit on every row of the submitted file. Rejected: every row stamped when the draft is made, unneeded once untyped rows are skipped at Submit
+  - 2026-12-10, not built yet: gold keeps every row, skipped included, with `reading_status`, as journal entries': a side skipped on purpose stays in gold. Rejected: measured rows only, without `reading_status` (rows with at least one value, as before)
   - by Claude, confirmed: the staging messages; both or neither as a conditional `not_null` on each value; min at most max as the pair test with `or_equal`; the switch to bronze's columns after silver; the test files and loads kept on dev
   - a lone separator: accepted as null in staging, refused by the web app
   - the range: WC above 0 and below 100, EC above 0 (WC `numeric(5,2)` in gold); then both below 99, both `numeric(4,2)`; then both from 0.01 to 99, inclusive, so gold never shows `0.00`

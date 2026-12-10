@@ -1,7 +1,8 @@
 # every column, type and data test of GroSens readings, declared only here:
 # - cast_select casts to these types, the contract checks the view against them, silver takes them
 # - an uncastable value is null; range and pair tests ignore nulls, so it gives one error at most
-# - any value may be null, a room side sent empty included: only ec and wc each as a pair, both or neither
+# - reading_status says which values a row needs: a skipped room side none, a measured one ec or wc. ec and wc each
+#   as a pair, both or neither
 # - a data test's description is the message the user sees
 models:
   - name: stg_grosens_readings
@@ -42,13 +43,46 @@ models:
           config:
             meta:
               description: wc_min cannot be bigger than wc_max
+      # a skipped room side has no values
+      - elementary.expression_is_true_with_context:
+          arguments:
+            expression: ec_min is null and ec_max is null and wc_min is null and wc_max is null
+          config:
+            where: "reading_status = 'skipped'"
+            meta:
+              description: the room side was skipped, so ec_min, ec_max, wc_min and wc_max must be empty
+      # a measured room side has ec or wc: a pair, as both or neither tests each
+      - elementary.expression_is_true_with_context:
+          arguments:
+            expression: ec_min is not null or ec_max is not null or wc_min is not null or wc_max is not null
+          config:
+            where: "reading_status = 'measured'"
+            meta:
+              description: the room side was measured, so it needs ec or wc
     columns:
       - name: row_id
         data_type: uuid
+      # set by the web app, each accepted:
+      # - measured: a value of the row typed
+      # - skipped: none typed, so skipped by Submit
+      # - never in_progress: the web app's draft only, which Submit makes measured or skipped
+      - name: reading_status
+        data_type: text
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                meta:
+                  description: reading_status is missing
+          - elementary.expression_is_true_with_context:
+              arguments:
+                expression: "in ('measured', 'skipped')"
+              config:
+                meta:
+                  description: reading_status is not measured or skipped
       - name: date_time
         data_type: timestamptz
         data_tests:
-          # stamped by the web app on every row when it submits the day
+          # set by the web app on a row each time one of its values is typed, and when Submit skips it
           - elementary.not_null_with_context:
               config:
                 meta:

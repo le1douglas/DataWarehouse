@@ -99,7 +99,11 @@ Each range's ends, rounded to gold's precision, stay inside the range.
 - **One Submit sends**:
 - **What the app changes without a word** (such as `,` to `.`):
 - **A keystroke it refuses**: what the cell does.
-- **What the app stamps itself**, and how precise (such as `date_time`, to the second):
+- **The row's status, `reading_status`** (every web app's, the first column of its own bronze table; each row `in_progress` until it is done):
+  - its values besides `in_progress`, `measured` and `skipped`, and what makes a row each:
+  - what each requires of the other columns (such as skipped: no values):
+  - a row still `in_progress` at Submit: what the app makes it (such as skipped), or Submit waits until there is none:
+- **What the app sets itself**, and how precise (such as `date_time`, to the second):
 - **Which day a submission belongs to**, and what a second Submit of it replaces:
 
 ## The output
@@ -115,7 +119,7 @@ Each range's ends, rounded to gold's precision, stay inside the range.
 ### Gold
 
 - **A dimension or a fact**, and its name:
-- **Which rows reach it** (all, or such as rows with at least one value):
+- **Which rows reach it** (all, or such as rows with at least one value; a web app's every row, skipped included, with `reading_status`):
 - **Its keys**: the primary key (the business key), `row_id` unique, foreign keys to:
 
 ### Existing gold models it changes
