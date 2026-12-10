@@ -18,7 +18,7 @@ Built before the guide had phases: the web app came first, then bronze to silver
 Open:
 - the web app's digits 0 to 9 only: `read_typed_value` refuses `３` and `٤٥` when called, but the page still took `５` and `٦` after a restart of the `webapps` container, which seems not to run the repo's code. To check on Windows.
 - commit, merge, release, and the first Submit on prod (phase 6).
-- 2026-12-10: `reading_status`, and `date_time` set per row in the draft (Decisions). Built on dev: the DDL (journal entries' `reading_status` moved first too), staging (rules 11 to 13), silver, the test files (`reading_status` added, `test_12_reading_status.csv`), dev reset. Test loads as expected. To build: the web app, gold.
+- 2026-12-10: `reading_status`, and `date_time` set per row in the draft (Decisions). Built on dev: the DDL (journal entries' `reading_status` moved first too), staging (rules 11 to 13), silver, the test files (`reading_status` added, `test_12_reading_status.csv`), dev reset. Test loads as expected. The web app built (`grosens_readings_csv.py`: `update_value` sets `reading_status` and `date_time`, `skip_in_progress`, `copy_to`; the grid shows every column), tried by the user on dev: a cell cleared back to `in_progress`, a Submit refused on `ec_max`, then one published, 1 measured and 39 skipped. Gold built: `fct_grosens_readings` keeps the skipped rows, with `reading_status`, its keys there after `setup_warehouse`. The daily sheet checked: a skipped side null, as before; its columns unchanged, so its exposure too. To run: the full set of test loads.
 
 ## The file
 
@@ -165,7 +165,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 ### Gold
 
 - **A fact**, `fct_grosens_readings`, of its own (Kimball), at the atomic grain: one row per room side and local date.
-- **Which rows reach it**: every row, skipped included, with `reading_status`, as journal entries': a side skipped on purpose stays in gold. Filter on `reading_status`, as a skipped row has null values. Since 2026-12-10, not built yet: until then rows with at least one value.
+- **Which rows reach it**: every row, skipped included, with `reading_status`, as journal entries': a side skipped on purpose stays in gold. Filter on `reading_status`, as a skipped row has null values. Since 2026-12-10: until then rows with at least one value.
 - **Its keys**: primary key `local_date, room, room_side`, `row_id` unique, foreign key `room` to `dim_rooms`.
 
 ### Existing gold models it changes
@@ -213,7 +213,8 @@ Newest last. By the user unless said otherwise.
   - 2026-12-10, not built yet: the draft is the web app's source of truth, every row from the start, a row's state in its values (`.scratch/webapps-shared-code/01_csv_base_class.md`). Submit copies the draft as it is. Past midnight to decide later
   - 2026-12-10, not built yet: `reading_status`, as journal entries': `in_progress` when the draft is made, `measured` when a value is typed, back to `in_progress` when every value is cleared, `skipped` at Submit for every row still `in_progress`, which makes the draft ready. Staging accepts `measured` and `skipped` only; a skipped row has no values, a measured row EC or WC. The first column of its bronze table, so of the header, as in every web app's dataset (CLAUDE.md); not in `brnz_load_metadata_columns`, as a dataset no web app writes has none. The grid shows every column of the csv, in its order, the four values the only ones editable. Silver keeps it
   - 2026-12-10, not built yet: `date_time` a value of the row, set in the draft on each value typed and when Submit skips the row, no longer stamped at Submit on every row of the submitted file. Rejected: every row stamped when the draft is made, unneeded once untyped rows are skipped at Submit
-  - 2026-12-10, not built yet: gold keeps every row, skipped included, with `reading_status`, as journal entries': a side skipped on purpose stays in gold. Rejected: measured rows only, without `reading_status` (rows with at least one value, as before)
+  - 2026-12-10: gold keeps every row, skipped included, with `reading_status`, as journal entries': a side skipped on purpose stays in gold. Rejected: measured rows only, without `reading_status` (rows with at least one value, as before)
+  - 2026-12-10: the daily sheet shows no GroSens `reading_status`: a skipped side is null there, as one never submitted. Rejected: `left_grosens_reading_status` and `right_grosens_reading_status`
   - by Claude, confirmed: the staging messages; both or neither as a conditional `not_null` on each value; min at most max as the pair test with `or_equal`; the switch to bronze's columns after silver; the test files and loads kept on dev
   - a lone separator: accepted as null in staging, refused by the web app
   - the range: WC above 0 and below 100, EC above 0 (WC `numeric(5,2)` in gold); then both below 99, both `numeric(4,2)`; then both from 0.01 to 99, inclusive, so gold never shows `0.00`

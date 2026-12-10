@@ -1,8 +1,9 @@
 """The submission of a day's draft of GroSens readings, then its load: everything the page's Submit does, nothing of
 how it is shown.
 
-- every row of the draft copied to SUBMIT_DIR, <yyyy-mm-dd>.csv, date_time stamped now, overwriting the day's file:
-  no question, the grid shows what it replaces
+- every row still in_progress skipped in the draft, date_time now: the draft is then ready
+- the draft copied as it is to SUBMIT_DIR, <yyyy-mm-dd>.csv, overwriting the day's file: no question, the grid shows
+  what it replaces
 - then loaded: the shared Submission's (_shared/core/warehouse/submission.py)
 - published or not: the draft stays as it is, the grid shows the whole day
 - one load for the app at a time, found again by a page opened while it runs (get_running_submission)
@@ -25,16 +26,17 @@ class GrosensReadingsSubmission(Submission):
         self._draft = draft
 
     def write(self) -> None:
-        """Writes the file, date_time now, overwriting one there.
+        """Skips the rows still in_progress, date_time now, then copies the draft to the file, overwriting one there.
 
-        - ValueError: the draft is not today's, such as a page left open past midnight: date_time would put its
-          readings on another day than its file's. or its header not recognized
+        - ValueError: the draft is not today's, such as a page left open past midnight: the rows it skips would be on
+          another day than its file's. or its header not recognized
         - OSError: the file could not be written
         """
         now = datetime.now(TIMEZONE)
         if now.date() != self._draft.day:
             raise ValueError(f"the draft is of {self._draft.day:%Y-%m-%d}, not of today: open the page again")
-        self._draft.write_submission(self.target, now)
+        self._draft.skip_in_progress(now)
+        self._draft.copy_to(self.target)
 
 
 def get_running_submission() -> Submission | None:

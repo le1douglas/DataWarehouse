@@ -14,19 +14,18 @@ from grosens_readings.core.grosens_readings_csv import (
     read_typed_value,
 )
 
-# the columns shown, in the csv's order: date_time is stamped by Submit, empty in the draft
-_GRID_COLUMNS = ("room", "room_side", *VALUE_COLUMNS)
 # the Quasar classes of a failure, by its status: a cell's stronger than a whole row's
 _CELL_CLASSES = {"fail": "bg-red-3", "warn": "bg-orange-2"}
 _ROW_CLASSES = {"fail": "bg-red-1", "warn": "bg-orange-1"}
 
 
 class ReadingsGrid(ui.aggrid):
-    """One line per row of the draft, in its order: room, room_side and the values, every value as text.
+    """One line per row of the draft, in its order, every column of the csv in its order, every value as text.
 
     - not sorted, columns not moved: the draft's order
-    - room and room_side greyed out, the values edited
-    - each edit written to the draft at once. nothing checked, staging judges it, but a cell takes only what
+    - the values edited, the other columns greyed out
+    - each edit written to the draft at once, its row shown again as written: its reading_status and date_time set
+      by the draft. nothing checked, staging judges it, but a cell takes only what
       read_typed_value makes a value of: a , becomes ., anything else puts the cell back as it was
     - the draft read when the page is drawn, and again when failures are shown: a change made in another tab shows
       then, or on a reload
@@ -40,7 +39,7 @@ class ReadingsGrid(ui.aggrid):
         self._tooltip = FailureTooltip()
         super().__init__(
             {
-                "columnDefs": [_define_column(column) for column in _GRID_COLUMNS],
+                "columnDefs": [_define_column(column) for column in get_csv_columns()],
                 "rowData": draft.read_rows(),
                 # the key of the row: get_row_room_side in JavaScript, joined (_get_row_id)
                 ":getRowId": "params => [params.data.room, params.data.room_side].join('|')",
@@ -65,8 +64,6 @@ class ReadingsGrid(ui.aggrid):
 
         - which cell and which row shows which failures, in which status: FailuresFeedbackCell's
         - the submission is the draft copied: a failure's load_record_number is its row in the draft, 1 for the first
-        - a failure on date_time only, which the grid does not show: in no cell, the report box's headline says the
-          load was refused
         - cells with the same failures share one tooltip: its key, their place among the tooltips
         """
         rows = self._draft.read_rows()
@@ -95,7 +92,8 @@ class ReadingsGrid(ui.aggrid):
         self.update()
 
     def _write_value(self, event: events.GenericEventArguments) -> None:
-        """Writes the value typed to its row of the draft, as read_typed_value makes it.
+        """Writes the value typed to its row of the draft, as read_typed_value makes it, then shows the row as
+        written.
 
         - a cell emptied is an empty string
         - not a value: the cell put back as it was, nothing written
@@ -110,9 +108,12 @@ class ReadingsGrid(ui.aggrid):
             self.run_row_method(_get_row_id(row), "setDataValue", column, previous if value is None else value)
             return
         try:
-            self._draft.update_value(get_row_room_side(row), column, value)
+            written = self._draft.update_value(get_row_room_side(row), column, value)
         except (OSError, ValueError) as error:
             ui.notify(f"Not written: {error}", type="negative")
+            return
+        # setData, not setDataValue: no cellValueChanged, so not written again
+        self.run_row_method(_get_row_id(written), "setData", written)
 
 
 def _get_row_id(row: dict[str, str]) -> str:

@@ -1,22 +1,10 @@
--- one row per room side per day with at least one value, keyed by its business key
--- - silver is already at this grain: an empty row, kept there so it replaces the side's earlier row, is dropped here
+-- one row per room side per day, skipped ones included, keyed by its business key
+-- - silver is already at this grain
+-- - a skipped row kept, with its reading_status: skipped on purpose, its values null
 -- - local_date only, not date_time: the day is what the readers want
 -- - precision reduced: the values to 2 decimals
 with
 grosens_readings as (select * from {{ ref("slvr_grosens_readings") }}),
-
--- the rows with at least one value
-filter_typed_rows as (
-    select grosens_readings.row_id
-    from grosens_readings
-    where
-        coalesce(
-            grosens_readings.ec_min,
-            grosens_readings.ec_max,
-            grosens_readings.wc_min,
-            grosens_readings.wc_max
-        ) is not null
-),
 
 assign_values as (
     select
@@ -30,8 +18,9 @@ assign_values as (
 
 
 select
-    filter_typed_rows.row_id,
+    grosens_readings.row_id,
     grosens_readings.local_date,
+    grosens_readings.reading_status,
     grosens_readings.room,
     grosens_readings.room_side,
     assign_values.ec_min,
@@ -39,6 +28,5 @@ select
     assign_values.wc_min,
     assign_values.wc_max
 
-from filter_typed_rows
-inner join grosens_readings using (row_id)
+from grosens_readings
 left join assign_values using (row_id)

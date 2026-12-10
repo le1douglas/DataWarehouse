@@ -1,7 +1,8 @@
 models:
   - name: fct_grosens_readings
     description: The GroSens readings, the day's min and max EC and WC per flowering room side, one row per room side
-                per day with at least one value, with a key to each dimension and the measures.
+                per day, skipped ones included, with a key to each dimension and the measures. Filter on
+                reading_status, as a skipped row has null measures.
     # keys, constraints when their tests pass in a build:
     # - primary key: the business key, silver's unique_key
     # - row_id unique, to trace a row back to silver
@@ -18,7 +19,11 @@ models:
       - name: local_date
         data_type: date
         description: The day of the readings as the source wrote it, in the source's own zone. Not always the
-                    day in Europe/Amsterdam of silver's date_time, when the web app submitted it.
+                    day in Europe/Amsterdam of silver's date_time, when a value of the row was typed.
+      - name: reading_status
+        data_type: text
+        description: measured, a value of the room side typed, or skipped, none typed, so skipped on purpose, its
+                    measures null.
       - name: room
         data_type: text
         description: The flowering room, such as 1.30.
