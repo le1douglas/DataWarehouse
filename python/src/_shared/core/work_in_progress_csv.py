@@ -1,0 +1,123 @@
+"""A web app's work-in-progress csv: the draft of one unit of its dataset, such as a day or a walk, every row of the
+unit from the start. The csv is the source of truth: an object is a view of a row, read from the csv, changed and
+written back to its row by its key.
+
+Here the file's format and mechanics, the same for every dataset: the columns, reading and writing, a value set by its
+key, the rows it is made with. What a dataset fills its rows with is its subclass's.
+"""
+
+import csv
+import os
+from abc import ABC, abstractmethod
+from pathlib import Path
+
+from _shared.core.warehouse import bronze_columns
+
+# the reading_status of a row not done yet: every row is made with it. every dataset of a web app has reading_status
+IN_PROGRESS = "in_progress"
+
+
+class WorkInProgressCsv(ABC):
+    """The draft of the name, <WORK_IN_PROGRESS_MOUNT>/<dataset>/<name>.csv, such as grosens_readings/2026-12-10.csv.
+
+    - in the work-in-progress volume: it outlives a refresh and the container, and dev and prod each have their own
+    - made when missing with one row per key of the unit (get_keys), in their order: its key, in_progress, every other
+      value empty
+    - only the web app works on it, one visitor at a time, so nothing guards against another program or writer. a few
+      rows on a local disk, so it is read and written in the event loop
+    - each subclass sets DATASET, EDITABLE_COLUMNS and KEY_COLUMNS, and gives the keys of its unit (get_keys): one
+      without them cannot be made
+    """
+
+    # the dataset of the csv: its columns are those of its bronze table, brnz_<dataset>
+    DATASET: str
+    # the columns a value is set in (update_value): every other is the row's key, or set by the app
+    EDITABLE_COLUMNS: tuple[str, ...]
+    # the columns that find a row, such as room and room_side
+    KEY_COLUMNS: tuple[str, ...]
+
+    def __init__(self, name: str) -> None:
+        self.path = Path(os.environ["WORK_IN_PROGRESS_MOUNT"]) / self.DATASET / f"{name}.csv"
+
+    @classmethod
+    def get_columns(cls) -> tuple[str, ...]:
+        """The columns of the csv, in its order: those of dw_bronze.brnz_<dataset>, read when the app started
+        (bronze_columns)."""
+        return bronze_columns.get(cls.DATASET)
+
+    @classmethod
+    def get_key(cls, row: dict[str, str]) -> tuple[str, ...]:
+        """The key of a row, its KEY_COLUMNS' values, the key that finds it.
+
+        - mirrored in JavaScript by the grid's getRowId
+        """
+        return tuple(row[column] for column in cls.KEY_COLUMNS)
+
+    @abstractmethod
+    def get_keys(self) -> list[tuple[str, ...]]:
+        """Every key of the unit, in the csv's order: the rows the csv is made with. The subclass's."""
+
+    def read_rows(self) -> list[dict[str, str]]:
+        """Every row as it is on disk, every value as text. Made when missing.
+
+        - ValueError: its header is not the bronze table's columns, in their order
+        """
+        self._create()
+        with self.path.open(newline="") as file:
+            reader = csv.DictReader(file)
+            if tuple(reader.fieldnames or ()) != self.get_columns():
+                raise ValueError(f"header of {self.path.name} not recognized: {','.join(reader.fieldnames or ())}")
+            return list(reader)
+
+    def update_value(self, key: tuple[str, ...], column: str, value: str) -> dict[str, str]:
+        """Sets the value of the column in the row of the key, as it is given, by writing the csv again. Returns the
+        row as written. The other rows as they were.
+
+        - only the EDITABLE_COLUMNS
+        - the row then completed by the subclass, such as its reading_status (_complete_row)
+        """
+        if column not in self.EDITABLE_COLUMNS:
+            raise ValueError(f"{column} is not a column to set")
+        rows = self.read_rows()
+        row = self._find_row(rows, key)
+        row[column] = value
+        self._complete_row(row)
+        self._write_rows(rows)
+        return row
+
+    def delete(self) -> None:
+        """Removes the file: the next read makes it again, new."""
+        self.path.unlink(missing_ok=True)
+
+    def _complete_row(self, row: dict[str, str]) -> None:
+        """What a value set changes in the rest of its row: nothing, unless the subclass says so."""
+
+    def _find_row(self, rows: list[dict[str, str]], key: tuple[str, ...]) -> dict[str, str]:
+        """The row of the key, among rows.
+
+        - ValueError: none, such as a csv changed under a page left open
+        """
+        for row in rows:
+            if self.get_key(row) == key:
+                return row
+        names = ", ".join(f"{column} {value}" for column, value in zip(self.KEY_COLUMNS, key, strict=True))
+        raise ValueError(f"no row for {names}")
+
+    def _make_initial_row(self, key: tuple[str, ...]) -> dict[str, str]:
+        """The row of a key not done yet: its key, in_progress, every other value empty."""
+        return (
+            dict.fromkeys(self.get_columns(), "")
+            | dict(zip(self.KEY_COLUMNS, key, strict=True))
+            | {"reading_status": IN_PROGRESS}
+        )
+
+    def _write_rows(self, rows: list[dict[str, str]]) -> None:
+        with self.path.open("w", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=self.get_columns(), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def _create(self) -> None:
+        if not self.path.exists():
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._write_rows([self._make_initial_row(key) for key in self.get_keys()])

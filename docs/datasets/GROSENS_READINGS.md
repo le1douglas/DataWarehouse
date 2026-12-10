@@ -135,7 +135,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 ### The day's draft
 
-- One per day, `WORK_IN_PROGRESS_MOUNT/webapps/grosens_readings_<yyyy-mm-dd>.csv`, as the walk's: it outlives a refresh, another tab and a restart. The page opens today's, made with its 40 rows, `in_progress`, their values empty, when missing: a new day starts empty, and an earlier day's draft is never shown.
+- One per day, `WORK_IN_PROGRESS_MOUNT/grosens_readings/<yyyy-mm-dd>.csv`, as the walk's (`journal_entries/<walk>.csv`), the shared `WorkInProgressCsv` (`_shared/core/work_in_progress_csv.py`): it outlives a refresh, another tab and a restart. The page opens today's, made with its 40 rows, `in_progress`, their values empty, when missing: a new day starts empty, and an earlier day's draft is never shown.
 - Its format is the submitted file's (bronze's columns), `reading_status` and `date_time` set as above. A line of the grid is a row, found by its room and room side.
 - Kept after a published load: the grid shows the whole day, what was submitted and what is typed since.
 

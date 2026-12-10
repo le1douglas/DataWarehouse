@@ -11,7 +11,7 @@ from _shared.ui.status_bar import StatusBar
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from journal_entries.core.walk.walk_submission import WalkSubmission, get_running_submission, is_submit_allowed
 from journal_entries.pages.walk_review.ui.review_grid import ReviewGrid
-from journal_entries.settings import WALKS, get_work_in_progress_csv_path
+from journal_entries.settings import WALKS
 
 
 @ui.page("/journal_entries/{name}/review")
@@ -27,7 +27,7 @@ def draw_walk_review_page(name: str) -> None:
     if name not in WALKS:
         ui.navigate.to("/journal_entries")
         return
-    journal = JournalEntryCsv(get_work_in_progress_csv_path(name), WALKS[name])
+    journal = JournalEntryCsv(name)
     # reviewed only when submitted: a walk not complete goes back to its page, but with always allow review set
     if not is_submit_allowed(name, journal):
         ui.navigate.to(f"/journal_entries/{name}")

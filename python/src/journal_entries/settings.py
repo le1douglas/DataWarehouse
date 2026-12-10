@@ -2,9 +2,7 @@
 touching any logic. But the pen and always allow review, set in the settings dialog of the home page (get_pen,
 get_always_allow_review). What every web app shares is in python/src/_shared/settings.py."""
 
-import os
 from dataclasses import dataclass
-from pathlib import Path
 
 from nicegui import app
 
@@ -46,21 +44,10 @@ WALKS = {
 }
 
 
-def get_work_in_progress_csv_path(walk: str) -> Path:
-    """The csv of the walk's journal entries confirmed, by the walk's name in WALKS. Its folder made when missing.
-
-    - in the work-in-progress volume (WORK_IN_PROGRESS_MOUNT), the app's own subfolder: it outlives the container,
-      and dev and prod each have their own
-    """
-    return Path(os.environ["WORK_IN_PROGRESS_MOUNT"]) / "webapps" / f"journal_entries_{walk}.csv"
-
-
-# the folder the review page submits the csv of a walk to, <yyyy-mm-dd>-<walk>.csv: the dataset's folder of the user
-# files, which the loads read. made when missing
-SUBMIT_DIR = USER_FILES_MOUNT / "journal_entries"
 # temporary: the folder the same submission writes the walk to in the old format
 # (core/journal_entry/to_old_journal_entries.py)
-# - next to SUBMIT_DIR, in the same user files (USER_FILES_DIR in the env file): dev and prod each have their own
+# - next to the dataset's folder, in the same user files (USER_FILES_DIR in the env file): dev and prod each have
+#   their own
 OLD_SUBMIT_DIR = USER_FILES_MOUNT / "journal_entries__legacy"
 
 

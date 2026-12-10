@@ -6,12 +6,7 @@ from nicegui import events, ui
 from _shared.core.warehouse.failures_feedback_cell import read_failures_feedback_cells, read_whole_row_statuses
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 from _shared.ui.failure_tooltip import FailureTooltip
-from journal_entries.core.journal_entry.journal_entry_csv import (
-    EDITABLE_COLUMNS,
-    JournalEntryCsv,
-    get_csv_columns,
-    get_row_absolute_position,
-)
+from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 
 # the Quasar classes of a failure, by its status: a cell's stronger than a whole row's
 _CELL_CLASSES = {"fail": "bg-red-3", "warn": "bg-orange-2"}
@@ -36,9 +31,9 @@ class ReviewGrid(ui.aggrid):
         self._tooltip = FailureTooltip()
         super().__init__(
             {
-                "columnDefs": [_define_column(column) for column in get_csv_columns()],
+                "columnDefs": [_define_column(column) for column in JournalEntryCsv.get_columns()],
                 "rowData": journal.read_rows(),
-                # the key of the row: get_row_absolute_position in JavaScript, joined (_get_row_id)
+                # the key of the row: JournalEntryCsv.get_key in JavaScript, joined (_get_row_id)
                 ":getRowId": "params => [params.data.room, params.data.bench, params.data.spot].join('|')",
                 "defaultColDef": {
                     # the rows stay in the csv's order
@@ -76,7 +71,7 @@ class ReviewGrid(ui.aggrid):
         cell_classes: dict[str, dict[str, str]] = {}
         tooltip_keys: dict[str, dict[str, str]] = {}
         tooltips: list[list[FailuresFeedbackRow]] = []
-        for cell in read_failures_feedback_cells(failures, get_csv_columns()):
+        for cell in read_failures_feedback_cells(failures, JournalEntryCsv.get_columns()):
             row_id = get_row_id(cell.load_record_number)
             if cell.status is not None:
                 cell_classes.setdefault(row_id, {})[cell.column] = _CELL_CLASSES[cell.status]
@@ -96,7 +91,7 @@ class ReviewGrid(ui.aggrid):
         value = event.args["newValue"]
         try:
             self._journal.update_value(
-                get_row_absolute_position(row), event.args["colId"], "" if value is None else str(value)
+                JournalEntryCsv.get_key(row), event.args["colId"], "" if value is None else str(value)
             )
         except (OSError, ValueError) as error:
             ui.notify(f"Not written: {error}", type="negative")
@@ -104,7 +99,7 @@ class ReviewGrid(ui.aggrid):
 
 def _get_row_id(row: dict[str, str]) -> str:
     """The row's id in the grid: getRowId in Python."""
-    return "|".join(get_row_absolute_position(row))
+    return "|".join(JournalEntryCsv.get_key(row))
 
 
 def _make_context(
@@ -117,6 +112,6 @@ def _make_context(
 
 def _define_column(column: str) -> dict:
     """The column of the grid: edited when it is in EDITABLE_COLUMNS, greyed out when not."""
-    if column in EDITABLE_COLUMNS:
+    if column in JournalEntryCsv.EDITABLE_COLUMNS:
         return {"field": column, "editable": True}
     return {"field": column, "editable": False, "cellStyle": {"opacity": "0.5"}}

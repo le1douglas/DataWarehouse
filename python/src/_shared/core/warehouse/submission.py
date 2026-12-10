@@ -11,6 +11,7 @@ nothing of how it is shown, nor of how the file is written (the web app's own).
 
 import asyncio
 import logging
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
@@ -19,23 +20,31 @@ import httpx
 from _shared.core.warehouse import load_dataset
 from _shared.core.warehouse.load_outcome import LoadOutcome, read_load_outcome
 from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS, LoadStep
+from _shared.settings import USER_FILES_MOUNT
 
 logger = logging.getLogger(__name__)
 
 
+def get_submit_dir(dataset: str) -> Path:
+    """The dataset's folder of the user files, which its loads read: USER_FILES_MOUNT/<dataset>. Made when a file is
+    copied there."""
+    return USER_FILES_MOUNT / dataset
+
+
 class Submission:
-    """One submission of a file of the dataset, at target, and its load.
+    """One submission of a file of the dataset, named file_name in its folder of the user files, and its load.
 
     - key: what runs one load at a time, unique across the web apps: <dataset>/<name>, such as
       journal_entries/morning, or the dataset alone
-    - target: the file, in the dataset's folder of the user files, written by the web app before start_load
+    - target: the file, get_submit_dir/file_name, written by the web app before start_load, such as a copy of its
+      draft (copy)
     - on_published: called once the load is published
     """
 
-    def __init__(self, key: str, dataset: str, target: Path, on_published: Callable[[], None] = lambda: None) -> None:
+    def __init__(self, key: str, dataset: str, file_name: str, on_published: Callable[[], None] = lambda: None) -> None:
         self.key = key
         self.dataset = dataset
-        self.target = target
+        self.target = get_submit_dir(dataset) / file_name
         self._on_published = on_published
         self._load_task: asyncio.Task[LoadOutcome] | None = None
         self._steps: tuple[LoadStep, ...] = ()
@@ -49,6 +58,12 @@ class Submission:
         - kept once the load ends: the steps it ended with
         """
         return self._steps
+
+    def copy(self, source: Path) -> None:
+        """Copies source to target as it is, such as the web app's draft, overwriting a file there. Makes the folder
+        of target when missing."""
+        self.target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, self.target)
 
     def is_overwriting(self) -> bool:
         """Whether the file is already there, which writing it overwrites."""

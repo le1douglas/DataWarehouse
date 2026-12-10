@@ -34,7 +34,7 @@ from journal_entries.pages.walk.ui.pen_link import link_mock_pen, link_one_pen
 from journal_entries.pages.walk.ui.room_panels import RoomPanels
 from journal_entries.pages.walk.ui.room_selector import RoomSelector
 from journal_entries.pages.walk.ui.walk_complete_dialog import WalkCompleteDialog
-from journal_entries.settings import WALKS, get_pen, get_work_in_progress_csv_path
+from journal_entries.settings import WALKS, get_pen
 
 
 @ui.page("/journal_entries/{name}")
@@ -55,7 +55,7 @@ def draw_walk_page(name: str) -> None:
     ui.query(".nicegui-content").classes("h-screen")
 
     # local to the page. one visitor at a time works on the csv
-    walk = Walk(WALKS[name], JournalEntryCsv(get_work_in_progress_csv_path(name), WALKS[name]))
+    walk = Walk(WALKS[name], JournalEntryCsv(name))
 
     def move_room(step: int) -> None:
         """Moves to the room step rooms away: what is typed in every card is kept, so nothing to ask."""

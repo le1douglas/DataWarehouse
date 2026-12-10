@@ -6,13 +6,7 @@ from nicegui import events, ui
 from _shared.core.warehouse.failures_feedback_cell import read_failures_feedback_cells, read_whole_row_statuses
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 from _shared.ui.failure_tooltip import FailureTooltip
-from grosens_readings.core.grosens_readings_csv import (
-    VALUE_COLUMNS,
-    GrosensReadingsCsv,
-    get_csv_columns,
-    get_row_room_side,
-    read_typed_value,
-)
+from grosens_readings.core.grosens_readings_csv import GrosensReadingsCsv, read_typed_value
 
 # the Quasar classes of a failure, by its status: a cell's stronger than a whole row's
 _CELL_CLASSES = {"fail": "bg-red-3", "warn": "bg-orange-2"}
@@ -39,9 +33,9 @@ class ReadingsGrid(ui.aggrid):
         self._tooltip = FailureTooltip()
         super().__init__(
             {
-                "columnDefs": [_define_column(column) for column in get_csv_columns()],
+                "columnDefs": [_define_column(column) for column in GrosensReadingsCsv.get_columns()],
                 "rowData": draft.read_rows(),
-                # the key of the row: get_row_room_side in JavaScript, joined (_get_row_id)
+                # the key of the row: GrosensReadingsCsv.get_key in JavaScript, joined (_get_row_id)
                 ":getRowId": "params => [params.data.room, params.data.room_side].join('|')",
                 "defaultColDef": {
                     "sortable": False,
@@ -77,7 +71,7 @@ class ReadingsGrid(ui.aggrid):
         cell_classes: dict[str, dict[str, str]] = {}
         tooltip_keys: dict[str, dict[str, str]] = {}
         tooltips: list[list[FailuresFeedbackRow]] = []
-        for cell in read_failures_feedback_cells(failures, get_csv_columns()):
+        for cell in read_failures_feedback_cells(failures, GrosensReadingsCsv.get_columns()):
             row_id = get_row_id(cell.load_record_number)
             if cell.status is not None:
                 cell_classes.setdefault(row_id, {})[cell.column] = _CELL_CLASSES[cell.status]
@@ -108,7 +102,7 @@ class ReadingsGrid(ui.aggrid):
             self.run_row_method(_get_row_id(row), "setDataValue", column, previous if value is None else value)
             return
         try:
-            written = self._draft.update_value(get_row_room_side(row), column, value)
+            written = self._draft.update_value(GrosensReadingsCsv.get_key(row), column, value)
         except (OSError, ValueError) as error:
             ui.notify(f"Not written: {error}", type="negative")
             return
@@ -118,7 +112,7 @@ class ReadingsGrid(ui.aggrid):
 
 def _get_row_id(row: dict[str, str]) -> str:
     """The row's id in the grid: getRowId in Python."""
-    return "|".join(get_row_room_side(row))
+    return "|".join(GrosensReadingsCsv.get_key(row))
 
 
 def _make_context(
@@ -130,8 +124,8 @@ def _make_context(
 
 
 def _define_column(column: str) -> dict:
-    """The column of the grid, under the csv's name, not AG Grid's capitalized one: edited when it is in VALUE_COLUMNS,
-    greyed out when not."""
-    if column in VALUE_COLUMNS:
+    """The column of the grid, under the csv's name, not AG Grid's capitalized one: edited when it is in
+    EDITABLE_COLUMNS, greyed out when not."""
+    if column in GrosensReadingsCsv.EDITABLE_COLUMNS:
         return {"field": column, "headerName": column, "editable": True}
     return {"field": column, "headerName": column, "editable": False, "cellStyle": {"opacity": "0.5"}}

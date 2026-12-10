@@ -7,10 +7,10 @@
 - the logs: how each load ended (_shared/core/warehouse/submission.py)
 """
 
-from journal_entries.core.journal_entry.journal_entry_csv import DATASET
+from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from journal_entries.pages.home import home_page  # noqa: F401
 from journal_entries.pages.walk import walk_page  # noqa: F401
 from journal_entries.pages.walk_review import walk_review_page  # noqa: F401
 
 # the datasets the app writes a file of: the server reads their bronze columns as it starts
-DATASETS = (DATASET,)
+DATASETS = (JournalEntryCsv.DATASET,)

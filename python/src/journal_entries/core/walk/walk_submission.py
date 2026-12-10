@@ -1,7 +1,7 @@
 """The submission of a walk's csv, then the load of the submission: everything the review page's Submit does, nothing
 of how it is shown.
 
-- the csv copied to SUBMIT_DIR, named by today and the walk, <yyyy-mm-dd>-<walk>.csv
+- the csv copied to the dataset's folder of the user files, named by today and the walk, <yyyy-mm-dd>-<walk>.csv
 - temporary: the same csv in the old format too, in OLD_SUBMIT_DIR under the same name
 - only once both are written, the submission is loaded: the shared Submission's (_shared/core/warehouse/submission.py)
 - published: the csv is removed, for the walk's next pass. anything else: it stays, to be fixed and submitted again
@@ -13,10 +13,10 @@ from datetime import datetime
 from _shared.core.warehouse import submission
 from _shared.core.warehouse.submission import Submission
 from _shared.settings import TIMEZONE
-from journal_entries.core.journal_entry.journal_entry_csv import DATASET, JournalEntryCsv
+from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from journal_entries.core.journal_entry.to_old_journal_entries import write_old_journal_entries
 from journal_entries.core.walk.walk import Walk
-from journal_entries.settings import OLD_SUBMIT_DIR, SUBMIT_DIR, WALKS, get_always_allow_review
+from journal_entries.settings import OLD_SUBMIT_DIR, WALKS, get_always_allow_review
 
 
 def is_submit_allowed(walk_name: str, journal: JournalEntryCsv) -> bool:
@@ -33,12 +33,13 @@ class WalkSubmission(Submission):
     """One submission of the walk's csv, today's: its two files, then its load. Made for each submission, so today is
     the day it is made.
 
-    - is_overwriting: only the csv in SUBMIT_DIR, the one in the old format is temporary, overwritten without asking
+    - is_overwriting: only the csv in the dataset's folder, the one in the old format is temporary, overwritten
+      without asking
     """
 
     def __init__(self, walk_name: str, journal: JournalEntryCsv) -> None:
         file_name = f"{datetime.now(TIMEZONE):%Y-%m-%d}-{walk_name}.csv"
-        super().__init__(_get_key(walk_name), DATASET, SUBMIT_DIR / file_name, on_published=journal.delete)
+        super().__init__(_get_key(walk_name), JournalEntryCsv.DATASET, file_name, on_published=journal.delete)
         self._walk_name = walk_name
         self._journal = journal
         self.old_target = OLD_SUBMIT_DIR / file_name
@@ -49,8 +50,9 @@ class WalkSubmission(Submission):
         - OSError: a file could not be written
         - ValueError: a row the old format cannot place, as its room, bench or spot is not of the walk
         """
-        self._journal.copy_to(self.target)
-        write_old_journal_entries(self._journal.read_rows(), WALKS[self._walk_name], self.old_target)
+        rows = self._journal.read_rows()
+        self.copy(self._journal.path)
+        write_old_journal_entries(rows, WALKS[self._walk_name], self.old_target)
 
 
 def get_running_submission(walk_name: str) -> Submission | None:
@@ -61,4 +63,4 @@ def get_running_submission(walk_name: str) -> Submission | None:
 
 def _get_key(walk_name: str) -> str:
     """The walk's key among the submissions of every web app: one load per walk at a time."""
-    return f"{DATASET}/{walk_name}"
+    return f"{JournalEntryCsv.DATASET}/{walk_name}"
