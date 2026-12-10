@@ -39,7 +39,8 @@ models:
       - name: row_id
         description: The failing row, the same row_id in bronze, staging, silver and gold.
       - name: load_record_number
-        description: The failing row's place in the file, 1 for the first row after the header.
+        description: The failing row's place in the file, 0 for the first row after the header (1 in a load
+                    before release 1.2.0).
       - name: failing_value
         description: The field's value as staging judged it, after the cast. Null when the value could not be cast,
                     or when field names more than one column, or none.

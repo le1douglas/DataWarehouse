@@ -42,7 +42,7 @@ export default {
     document.removeEventListener("mousemove", this.follow);
   },
   methods: {
-    // the key of the cell's tooltip: the grid's context, by row id and column
+    // the key of the cell's tooltip: the grid's context, by grid row id and column
     show(params) {
       this.wrapper = params.event.target.closest(".ag-root-wrapper");
       this.key = params.context.tooltipKeys?.[params.node.id]?.[params.colDef.field] ?? null;

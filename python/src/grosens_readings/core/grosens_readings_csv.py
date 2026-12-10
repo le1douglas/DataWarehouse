@@ -5,7 +5,6 @@ What the dataset fills its rows with is here: the room sides, the decimal separa
 the reading_status. The file's format and mechanics are the shared WorkInProgressCsv's.
 """
 
-import re
 from datetime import date, datetime
 
 from _shared.core.work_in_progress_csv import IN_PROGRESS, WorkInProgressCsv, format_date_time
@@ -17,13 +16,8 @@ MEASURED = "measured"
 SKIPPED = "skipped"
 # the two halves of a room, each a row: left on benches 1 to 3, right on 5 to 7
 ROOM_SIDES = ("left", "right")
-# a value as it may be typed: digits 0 to 9 with at most one decimal separator, . or ,, and at least one digit. empty
-# too. what staging cannot cast, cast_select makes null, so a pair of them would pass as nothing typed:
-# - a separator alone is not a number
-# - [0-9], not \d: python's \d matches the digits of every script, such as ３ or ٤, which staging cannot cast
-_TYPED_VALUE = re.compile(r"([0-9]+[.,]?[0-9]*|[.,][0-9]+)?")
-# the decimal separator staging reads
-_DECIMAL_SEPARATOR = "."
+# the decimal separator of the draft, the one staging reads: what the grid makes of a , typed (readings_grid.py)
+DECIMAL_SEPARATOR = "."
 
 # the draft's name, grosens_readings/draft.csv: one file, whatever the day
 DRAFT_NAME = "draft"
@@ -84,15 +78,3 @@ class GrosensReadingsCsv(WorkInProgressCsv):
             row |= {"reading_status": MEASURED, "date_time": format_date_time(datetime.now(TIMEZONE))}
         else:
             row |= {"reading_status": IN_PROGRESS, "date_time": ""}
-
-
-def read_typed_value(text: str) -> str | None:
-    """The value to write for a text typed in a cell, or None when it is not one: anything but digits 0 to 9 with at
-    most one decimal separator, a separator alone included.
-
-    - a , becomes ., the separator staging reads: a Dutch keyboard's number pad types ,
-    - nothing else checked, such as a range: staging judges it
-    """
-    if not _TYPED_VALUE.fullmatch(text):
-        return None
-    return text.replace(",", _DECIMAL_SEPARATOR)

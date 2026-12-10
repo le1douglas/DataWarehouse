@@ -260,7 +260,7 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 - what the app writes itself (GroSens' in `grosens_readings/`):
   - its csv module, `core/<dataset>_csv.py`: `DATASET`, the columns read from bronze, the rows, the rule of a typed value.
   - its `Submission` subclass, `core/<dataset>_submission.py`: the file's name, how it is written (`write`), its key.
-  - its grid or form: a row's id from the business key, in Python and mirrored in AG Grid's `getRowId`. A failure's `load_record_number` is the row's place in the submitted file, 1 for the first.
+  - its grid or form: the shared `WorkInProgressGrid` (`_shared/ui/`), subclassed only for behaviour of its own, such as what a cell takes (`validate_cell_input`). A row's grid row id is its place in the draft, AG Grid's own; a failure's `load_record_number` is the row's place in the submitted file, the draft copied, 0 for the first: its grid row id.
 
 ### 3.3 Its tests on dev
 

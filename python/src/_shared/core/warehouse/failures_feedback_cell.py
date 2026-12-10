@@ -15,7 +15,7 @@ from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
 class FailuresFeedbackCell:
     """One cell of the file with a failure on it.
 
-    - load_record_number: the row's place in the file, 1 for the first row after the header
+    - load_record_number: the row's place in the file, 0 for the first row after the header
     - column: the file column
     - status: of the first failure naming the cell, which highlights it. None: only whole rows' failures are on it,
       the row's highlight is its own

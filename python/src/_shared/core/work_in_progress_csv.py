@@ -58,10 +58,7 @@ class WorkInProgressCsv(ABC):
 
     @classmethod
     def get_key(cls, row: dict[str, str]) -> tuple[str, ...]:
-        """The key of a row, its KEY_COLUMNS' values, the key that finds it.
-
-        - mirrored in JavaScript by the grid's getRowId
-        """
+        """The key of a row, its KEY_COLUMNS' values, the key that finds it."""
         return tuple(row[column] for column in cls.KEY_COLUMNS)
 
     @abstractmethod

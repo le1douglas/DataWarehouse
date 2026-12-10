@@ -3,7 +3,8 @@ test said, what the file sent and what staging made of it. One box for every cel
 (failure_tooltip.vue).
 
 - a tooltip per key, its failures built in Python as NiceGUI elements: tooltip.add_failures(key, failures)
-- the grid names each cell's key in its context, tooltipKeys: {row id: {column: key}}. a cell without one shows none
+- the grid names each cell's key in its context, tooltipKeys: {grid row id: {column: key}}. a cell without one
+  shows none
 - several cells can name the same key: their tooltip is built once
 - every tooltip is in the page from the start: the browser only switches between them, no round trip on hover
 
@@ -23,13 +24,11 @@ from nicegui import ui
 
 from _shared.core.warehouse.failures_feedback_field import FailuresFeedbackField
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow
+from _shared.ui.failure_status_classes import TEXT_CLASSES
 
 # the lines of a grid: under its names, and between two file columns. the text's own color, faded, so they show
 # on the tooltip's background in light and dark mode
 _LINE = "1px solid color-mix(in srgb, currentColor 40%, transparent)"
-# the Quasar class of the status line, by status: the grid's highlight colors (such as review_grid.py), dark enough
-# to read
-_STATUS_CLASSES = {"fail": "text-red-8", "warn": "text-orange-9"}
 
 
 class FailureTooltip(ui.element, component="failure_tooltip.vue"):
@@ -63,7 +62,7 @@ class FailureTooltip(ui.element, component="failure_tooltip.vue"):
 def _build_failure(failure: FailuresFeedbackRow) -> None:
     """⚠ and the test's status, its message, then a grid per staging column."""
     with ui.column().classes("gap-1"):
-        ui.label(f"⚠ {failure.status}").classes(f"font-medium {_STATUS_CLASSES[failure.status]}")
+        ui.label(f"⚠ {failure.status}").classes(f"font-medium {TEXT_CLASSES[failure.status]}")
         ui.label(failure.description)
         for column, field in (failure.fields or {}).items():
             _build_field(column, field)

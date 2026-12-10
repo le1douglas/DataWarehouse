@@ -7,12 +7,13 @@ from nicegui import ui
 
 from _shared.core.warehouse.load_step import LoadStep
 from _shared.core.warehouse.submission import Submission
+from _shared.ui.failure_status_classes import TEXT_CLASSES
 
 # seconds between two reads of the submission's steps: Airflow is looked at less often (load_dataset.POLL_INTERVAL),
 # so a change shows soon after it is read
 _READ_INTERVAL = 0.5
 # the replaced rows of a published load: the warn status of a cell's tooltip, its color and its ⚠ (failure_tooltip.py)
-_REPLACED_CLASSES = "font-medium text-orange-9"
+_REPLACED_CLASSES = f"font-medium {TEXT_CLASSES['warn']}"
 # each status of a step, but running: its icon and its color. a running step has a spinner
 _STATUS_ICONS = {
     "pending": ("radio_button_unchecked", "grey"),

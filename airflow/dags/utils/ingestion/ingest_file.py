@@ -68,7 +68,7 @@ def ingest(
 
         # landed and the rows in one transaction: either both are there or neither
         # - copy names the columns in the header's order. row_id takes its default
-        # - load_record_number: 1 for the first row after the header
+        # - load_record_number: 0 for the first row after the header, as the web apps' grids number rows
         ctl_loads.insert_load(
             connection, load_id, dataset, "landed", uri, content_hash, f"{len(rows)} rows stored in bronze"
         )
@@ -77,6 +77,6 @@ def ingest(
             columns=sql.SQL(", ").join(map(sql.Identifier, ["load_id", "load_record_number", *header])),
         )
         with connection.cursor() as cursor, cursor.copy(copy_sql) as copy:
-            for load_record_number, row in enumerate(rows, start=1):
+            for load_record_number, row in enumerate(rows):
                 copy.write_row((load_id, load_record_number, *row))
     print(f"{dataset}: {uri} landed as {load_id}, {len(rows)} rows")

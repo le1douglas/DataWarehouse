@@ -8,9 +8,9 @@ from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.load_dialog import LoadDialog
 from _shared.ui.load_report_box import LoadReportBox
 from _shared.ui.status_bar import StatusBar
+from _shared.ui.work_in_progress_grid import WorkInProgressGrid
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from journal_entries.core.walk.walk_submission import WalkSubmission, get_running_submission, is_submit_allowed
-from journal_entries.pages.walk_review.ui.review_grid import ReviewGrid
 from journal_entries.settings import WALKS
 
 
@@ -105,7 +105,7 @@ def draw_walk_review_page(name: str) -> None:
     load_dialog = LoadDialog(on_done=lambda: ui.navigate.to("/journal_entries"))
     # why the load of the submission was not published: hidden until one is not
     report_box = LoadReportBox()
-    grid = ReviewGrid(journal).classes("w-full grow")
+    grid = WorkInProgressGrid(journal).classes("w-full grow")
     # opened while a submission of the walk loads, such as after a refresh or in another tab: waits for it too
     running_submission = get_running_submission(name)
     if running_submission is not None:

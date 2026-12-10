@@ -24,7 +24,7 @@ CREATE SCHEMA IF NOT EXISTS dw_bronze;
 --   (data_build_tool/dbt_project.yml)
 -- - row_id is set here, since the file does not send it
 -- - load_id and load_record_number have no default: ingest writes the load dag's load_id and each row's place in
---   the file
+--   the file, from 0 (from 1 before release 1.2.0)
 -- - a bronze table gets the columns first, with their defaults and not null, but not the primary key: it declares
 --   its own
 -- - no rows of its own: a select from it reads these columns of every bronze table

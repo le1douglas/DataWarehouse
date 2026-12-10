@@ -16,7 +16,7 @@ Built before the guide had phases: the web app came first, then bronze to silver
 | 6. Release | building: docs done, nothing committed | 2026-12-09 |
 
 Open:
-- the web app's digits 0 to 9 only: `read_typed_value` refuses `３` and `٤٥` when called, but the page still took `５` and `٦` after a restart of the `webapps` container, which seems not to run the repo's code. To check on Windows.
+- the web app's digits 0 to 9 only: `validate_cell_input` refuses `３` and `٤٥` when called, but the page still took `５` and `٦` after a restart of the `webapps` container, which seems not to run the repo's code. To check on Windows.
 - commit, merge, release, and the first Submit on prod (phase 6).
 - 2026-12-10: `reading_status`, and `date_time` set per row in the draft (Decisions). Built on dev: the DDL (journal entries' `reading_status` moved first too), staging (rules 11 to 13), silver, the test files (`reading_status` added, `test_12_reading_status.csv`), dev reset. Test loads as expected. The web app built (`grosens_readings_csv.py`: `update_value` sets `reading_status` and `date_time`, `skip_in_progress`, `copy_to`; the grid shows every column), tried by the user on dev: a cell cleared back to `in_progress`, a Submit refused on `ec_max`, then one published, 1 measured and 39 skipped. Gold built: `fct_grosens_readings` keeps the skipped rows, with `reading_status`, its keys there after `setup_warehouse`. The daily sheet checked: a skipped side null, as before; its columns unchanged, so its exposure too. To run: the full set of test loads.
 
@@ -150,8 +150,8 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 ### Code
 
-- `grosens_readings/core/`: the day's csv, `grosens_readings_csv.py` (`DATASET`, the columns, the rows, the typed value's rule, `read_typed_value`), and the submission, `grosens_readings_submission.py`, a subclass of the shared `Submission`. No UI, so tested without a browser.
-- `grosens_readings/pages/home/`: the page, `home_page.py`, and its grid, `ui/readings_grid.py`.
+- `grosens_readings/core/`: the day's csv, `grosens_readings_csv.py` (`DATASET`, the columns, the rows, the decimal separator), and the submission, `grosens_readings_submission.py`, a subclass of the shared `Submission`. No UI, so tested without a browser.
+- `grosens_readings/pages/home/`: the page, `home_page.py`, and its grid, `ui/readings_grid.py`: the shared `WorkInProgressGrid` (`_shared/ui/`) with what a cell takes, `validate_cell_input`.
 - Shared with journal entries: `_shared/core/warehouse/submission.py` (journal entries' subclass is `WalkSubmission`, `core/walk/walk_submission.py`), and in `_shared/ui/` the load dialog, the report box and the failure tooltip.
 - The csv's columns are bronze's: `get_csv_columns()` reads `bronze_columns.get(DATASET)`, and `DATASETS = (DATASET,)` in `web_app.py`, so the server reads them as it starts and stops when there are none.
 
