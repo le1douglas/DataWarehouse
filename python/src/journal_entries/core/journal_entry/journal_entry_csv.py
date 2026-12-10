@@ -58,10 +58,10 @@ class JournalEntryCsv(WorkInProgressCsv):
         - confirmed or skipped: every value of it. in_progress: its key only, every other value empty
         """
         position = entry.get_absolute_position()
-        rows = self.read_rows()
-        written = _format_row(entry) if entry.is_confirmed() else self._make_initial_row(position)
-        self._find_row(rows, position).update(written)
-        self._write_rows(rows)
+        if entry.is_confirmed():
+            self.update_row(position, _format_row(entry))
+        else:
+            self.reset_row(position)
 
     def read_text(self) -> str:
         """The csv as it is on disk, made when missing."""

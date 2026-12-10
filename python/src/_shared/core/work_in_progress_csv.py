@@ -2,8 +2,8 @@
 unit from the start. The csv is the source of truth: an object is a view of a row, read from the csv, changed and
 written back to its row by its key.
 
-Here the file's format and mechanics, the same for every dataset: the columns, reading and writing, a value set by its
-key, the rows it is made with. What a dataset fills its rows with is its subclass's.
+Here the file's format and mechanics, the same for every dataset: the columns, reading and writing, a row or a value
+set by its key, the rows it is made with. What a dataset fills its rows with is its subclass's.
 """
 
 import csv
@@ -40,7 +40,7 @@ class WorkInProgressCsv(ABC):
       rows on a local disk, so it is read and written in the event loop
     - each subclass sets DATASET and KEY_COLUMNS, and gives the keys of its unit (get_keys): one without them cannot
       be made
-    - every column can be set (update_value): which ones a person edits is the page's
+    - every column can be set (update_row, update_value): which ones a person edits is the page's
     """
 
     # the dataset of the csv: its columns are those of its bronze table, brnz_<dataset>
@@ -83,6 +83,23 @@ class WorkInProgressCsv(ABC):
             if tuple(reader.fieldnames or ()) != self.get_columns():
                 raise ValueError(f"header of {self.path.name} not recognized: {','.join(reader.fieldnames or ())}")
             return list(reader)
+
+    def update_row(self, key: tuple[str, ...], values: dict[str, str]) -> dict[str, str]:
+        """Sets the values in the row of the key, as they are given, by writing the csv again. Returns the row as
+        written. The other rows, and the row's other columns, as they were.
+
+        - any column. nothing else of the row changes: what a value means for its row is the caller's
+        """
+        rows = self.read_rows()
+        row = self._find_row(rows, key)
+        row.update(values)
+        self._write_rows(rows)
+        return row
+
+    def reset_row(self, key: tuple[str, ...]) -> dict[str, str]:
+        """Sets the row of the key back to the row it is made with: its key, in_progress, every other value empty.
+        Returns the row as written."""
+        return self.update_row(key, self._make_initial_row(key))
 
     def update_value(self, key: tuple[str, ...], column: str, value: str) -> dict[str, str]:
         """Sets the value of the column in the row of the key, as it is given, by writing the csv again. Returns the
