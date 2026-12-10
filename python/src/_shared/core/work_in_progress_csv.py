@@ -3,7 +3,8 @@ unit from the start. The csv is the source of truth: an object is a view of a ro
 written back to its row by its key.
 
 Here the file's format and mechanics, the same for every dataset: the columns, reading and writing, a row or a value
-set by its key, the rows it is made with. What a dataset fills its rows with is its subclass's.
+set by its key, the rows it is made with, the draft made ready for Submit. What a dataset fills its rows with is its
+subclass's.
 """
 
 import csv
@@ -13,9 +14,16 @@ from datetime import datetime
 from pathlib import Path
 
 from _shared.core.warehouse import bronze_columns
+from _shared.settings import TIMEZONE
 
 # the reading_status of a row not done yet: every row is made with it. every dataset of a web app has reading_status
 IN_PROGRESS = "in_progress"
+# a row's reading_status once done, of those staging accepts: taken, or skipped on purpose
+MEASURED = "measured"
+SKIPPED = "skipped"
+# a value not taken: written in every value left empty as the draft is made ready (prepare_for_submit). null from
+# staging on, why in reading_status. in the draft, empty is not typed yet
+NOT_AVAILABLE = "n.a"
 # a row's state and when it was set, in every dataset of a web app: set by the app, never a value of the row
 _STATE_COLUMNS = ("reading_status", "date_time")
 
@@ -49,6 +57,7 @@ class WorkInProgressCsv(ABC):
     KEY_COLUMNS: tuple[str, ...]
 
     def __init__(self, name: str) -> None:
+        self.name = name
         self.path = Path(os.environ["WORK_IN_PROGRESS_MOUNT"]) / self.DATASET / f"{name}.csv"
 
     @classmethod
@@ -84,6 +93,15 @@ class WorkInProgressCsv(ABC):
                 raise ValueError(f"header of {self.path.name} not recognized: {','.join(reader.fieldnames or ())}")
             return list(reader)
 
+    def read_text(self) -> str:
+        """The csv as it is on disk, made when missing."""
+        self._create()
+        return self.path.read_text()
+
+    def is_complete(self) -> bool:
+        """No row is in_progress: every row is done."""
+        return all(row["reading_status"] != IN_PROGRESS for row in self.read_rows())
+
     def update_row(self, key: tuple[str, ...], values: dict[str, str]) -> dict[str, str]:
         """Sets the values in the row of the key, as they are given, by writing the csv again. Returns the row as
         written. The other rows, and the row's other columns, as they were.
@@ -102,19 +120,27 @@ class WorkInProgressCsv(ABC):
         return self.update_row(key, self._make_initial_row(key))
 
     def update_value(self, key: tuple[str, ...], column: str, value: str) -> dict[str, str]:
-        """Sets the value of the column in the row of the key, as it is given, by writing the csv again. Returns the
-        row as written. The other rows as they were.
+        """Sets the value of the column in the row of the key, as the subclass writes it, such as a decimal separator
+        (_format_value): an update_row of one value. Returns the row as written."""
+        return self.update_row(key, {column: self._format_value(value)})
 
-        - any column
-        - the value as the subclass writes it, such as a decimal separator (_format_value)
-        - the row then completed by the subclass, such as its reading_status (_complete_row)
+    def prepare_for_submit(self) -> datetime:
+        """Makes the draft ready for Submit, by writing the csv once. Returns the moment of the Submit, taken once.
+
+        - first the dataset's own changes, given the rows and the moment (_prepare_for_submit_custom_rules)
+        - then every value left empty n.a, in the value columns only (get_value_columns): not taken
+        - again at each Submit: a value typed after one replaces its n.a, one cleared is n.a again
         """
+        now = datetime.now(TIMEZONE)
         rows = self.read_rows()
-        row = self._find_row(rows, key)
-        row[column] = self._format_value(value)
-        self._complete_row(row)
+        self._prepare_for_submit_custom_rules(rows, now)
+        value_columns = self.get_value_columns()
+        for row in rows:
+            for column in value_columns:
+                if row[column] == "":
+                    row[column] = NOT_AVAILABLE
         self._write_rows(rows)
-        return row
+        return now
 
     def delete(self) -> None:
         """Removes the file: the next read makes it again, new."""
@@ -124,8 +150,9 @@ class WorkInProgressCsv(ABC):
         """A value set as the csv writes it: as it is given, unless the subclass says otherwise."""
         return value
 
-    def _complete_row(self, row: dict[str, str]) -> None:
-        """What a value set changes in the rest of its row: nothing, unless the subclass says so."""
+    def _prepare_for_submit_custom_rules(self, rows: list[dict[str, str]], now: datetime) -> None:
+        """The dataset's changes to its rows, in place, as the draft is made ready for Submit, before n.a: none,
+        unless the subclass says so."""
 
     def _find_row(self, rows: list[dict[str, str]], key: tuple[str, ...]) -> dict[str, str]:
         """The row of the key, among rows.

@@ -9,6 +9,12 @@ from journal_entries.settings import WalkSettings, get_always_allow_review
 DIRECTION_STEPS = {"left": -1, "right": 1, "up": -2, "down": 2}
 
 
+def is_review_allowed(journal: JournalEntryCsv) -> bool:
+    """The walk of the csv may be reviewed, and so submitted: once it is complete, but always with always allow review
+    set."""
+    return get_always_allow_review() or journal.is_complete()
+
+
 class Walk:
     """Every journal entry of the walk, the open room, the selected entry, and every write of the csv.
 
@@ -87,12 +93,11 @@ class Walk:
         return True
 
     def is_complete(self) -> bool:
-        """Every entry of every room is confirmed."""
-        return all(entry.is_confirmed() for entry in self.entries.values())
+        """Every entry of every room is confirmed: no row of the csv in_progress."""
+        return self.journal.is_complete()
 
     def is_review_allowed(self) -> bool:
-        """The walk may be reviewed: once it is complete, but always with always allow review set."""
-        return get_always_allow_review() or self.is_complete()
+        return is_review_allowed(self.journal)
 
     def get_room_index(self) -> int:
         """The place of the open room in the walk, 0 for the first."""

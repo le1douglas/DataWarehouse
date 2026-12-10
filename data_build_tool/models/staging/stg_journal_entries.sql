@@ -13,7 +13,7 @@ with
     ),
 
     -- empty means null
-    -- - n.a becomes null in cast_select, as it cannot be cast. reading_status says where a null is allowed
+    -- - n.a becomes null in cast_select, whatever the type. reading_status says where a null is allowed
     nullify_empty as (
         select
             row_id,

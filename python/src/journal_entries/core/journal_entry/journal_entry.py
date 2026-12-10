@@ -11,14 +11,11 @@ such as 2x or an empty cell, is shown and written again as it is. Staging judges
 from dataclasses import dataclass, replace
 from datetime import datetime
 
-from _shared.core.work_in_progress_csv import IN_PROGRESS
+from _shared.core.work_in_progress_csv import IN_PROGRESS, MEASURED, SKIPPED
 from _shared.settings import TIMEZONE
 
 # the live values, by the name the pen gives them
 METRICS = ("ph", "ec", "temperature")
-# the reading_status values the app writes, of those the warehouse accepts. not unreliable, for now
-MEASURED = "measured"
-SKIPPED = "skipped"
 # a live value not received from the pen yet, told apart from None, a value the pen has not got
 NOT_RECEIVED = ""
 # the most digits of an ml, the mask of its field: up to 9999, so staging's range test still judges it

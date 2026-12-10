@@ -5,13 +5,13 @@ from datetime import datetime
 
 from nicegui import background_tasks, ui
 
-from _shared.core.warehouse.submission import Submission
+from _shared.core.warehouse.submission import Submission, get_running_submission
 from _shared.settings import TIMEZONE
 from _shared.ui.load_dialog import LoadDialog
 from _shared.ui.load_report_box import LoadReportBox
 from _shared.ui.status_bar import StatusBar
 from grosens_readings.core.grosens_readings_csv import GrosensReadingsCsv
-from grosens_readings.core.grosens_readings_submission import GrosensReadingsSubmission, get_running_submission
+from grosens_readings.core.grosens_readings_submission import GrosensReadingsSubmission
 from grosens_readings.pages.home.ui.readings_grid import ReadingsGrid
 
 
@@ -24,20 +24,21 @@ def draw_home_page() -> None:
     What a submission writes and loads is the GrosensReadingsSubmission's (core/grosens_readings_submission.py): the
     page asks, waits and shows. The load is the server's, not the page's: a page opened while it runs shows the load
     dialog until it ends, then how it ended, as the page that submitted it."""
-    draft = GrosensReadingsCsv(datetime.now(TIMEZONE).date())
+    today = datetime.now(TIMEZONE).date()
+    draft = GrosensReadingsCsv()
     # a draft of an earlier day removed: a new day starts empty
-    draft.start_over_if_earlier()
+    draft.start_over_if_earlier(today)
 
     async def submit() -> None:
-        """Writes today's submission, overwriting one there, then loads it.
+        """Makes the draft ready, writes the day's submission, overwriting one there, then loads it.
 
         - a load running, started in another tab: nothing written, the file it reads stays as it is
         """
-        if get_running_submission() is not None:
+        if get_running_submission(draft) is not None:
             ui.notify("Not submitted: a submission is loading, open the page again", type="warning")
             return
-        submission = GrosensReadingsSubmission(draft)
         try:
+            submission = GrosensReadingsSubmission(draft, draft.prepare_for_submit())
             submission.write()
         except (OSError, ValueError) as error:
             ui.notify(f"Not submitted: {error}", type="negative")
@@ -85,7 +86,7 @@ def draw_home_page() -> None:
         ui.button("Back", icon="arrow_back", on_click=lambda: ui.navigate.to("/")).props("flat")
     with status_bar.center:
         ui.label("GroSens readings").classes("text-xl font-bold")
-        ui.label(f"{draft.day:%A %d %B %Y}").classes("text-lg text-gray-500")
+        ui.label(f"{today:%A %d %B %Y}").classes("text-lg text-gray-500")
     with status_bar.right:
         ui.button("Submit", icon="send", on_click=submit).props("flat")
     # one for the page: open while a submission loads, and after it when published
@@ -94,6 +95,6 @@ def draw_home_page() -> None:
     report_box = LoadReportBox()
     grid = ReadingsGrid(draft).classes("w-full grow")
     # opened while a submission loads, such as after a refresh or in another tab: waits for it too
-    running_submission = get_running_submission()
+    running_submission = get_running_submission(draft)
     if running_submission is not None:
         background_tasks.create(show_load(running_submission), name="show the running load", context=ui.context.client)

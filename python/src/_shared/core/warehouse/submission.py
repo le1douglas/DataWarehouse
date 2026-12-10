@@ -21,6 +21,7 @@ import httpx
 from _shared.core.warehouse import load_dataset
 from _shared.core.warehouse.load_outcome import LoadOutcome, read_load_outcome
 from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS, LoadStep
+from _shared.core.work_in_progress_csv import WorkInProgressCsv
 from _shared.settings import USER_FILES_MOUNT
 
 logger = logging.getLogger(__name__)
@@ -33,20 +34,22 @@ def get_submit_dir(dataset: str) -> Path:
 
 
 class Submission(ABC):
-    """One submission of a file of the dataset, named file_name in its folder of the user files, and its load.
+    """One submission of a draft, a file named file_name in its dataset's folder of the user files, and its load.
 
-    - key: what runs one load at a time, unique across the web apps: <dataset>/<name>, such as
-      journal_entries/morning, or the dataset alone
+    - key: the draft's, what runs one load at a time, unique across the web apps: <dataset>/<name>, such as
+      journal_entries/morning or grosens_readings/draft
     - target: the file, get_submit_dir/file_name, written by the web app before start_load, such as a copy of its
       draft (copy)
     - on_published: called once the load is published
     - each subclass writes its file (write): one without it cannot be made
     """
 
-    def __init__(self, key: str, dataset: str, file_name: str, on_published: Callable[[], None] = lambda: None) -> None:
-        self.key = key
-        self.dataset = dataset
-        self.target = get_submit_dir(dataset) / file_name
+    def __init__(
+        self, draft: WorkInProgressCsv, file_name: str, on_published: Callable[[], None] = lambda: None
+    ) -> None:
+        self.key = _get_key(draft)
+        self.dataset = draft.DATASET
+        self.target = get_submit_dir(self.dataset) / file_name
         self._on_published = on_published
         self._load_task: asyncio.Task[LoadOutcome] | None = None
         self._steps: tuple[LoadStep, ...] = ()
@@ -66,7 +69,7 @@ class Submission(ABC):
         """Writes the file to target, overwriting one there, before start_load. The subclass's.
 
         - OSError: a file could not be written
-        - ValueError: what is written is not ready, such as a draft not of today
+        - ValueError: what is written cannot be, such as a header not recognized
         """
 
     def copy(self, source: Path) -> None:
@@ -134,7 +137,12 @@ class Submission(ABC):
 _running_submissions: dict[str, Submission] = {}
 
 
-def get_running_submission(key: str) -> Submission | None:
-    """The key's submission whose load runs, or None when none runs: for a page opened while it runs, such as after a
-    refresh or in another tab, to wait for it too (wait_for_load)."""
-    return _running_submissions.get(key)
+def get_running_submission(draft: WorkInProgressCsv) -> Submission | None:
+    """The draft's submission whose load runs, or None when none runs: for a page opened while it runs, such as after
+    a refresh or in another tab, to wait for it too (wait_for_load)."""
+    return _running_submissions.get(_get_key(draft))
+
+
+def _get_key(draft: WorkInProgressCsv) -> str:
+    """The draft's key among the submissions of every web app, <dataset>/<name>: one load per draft at a time."""
+    return f"{draft.DATASET}/{draft.name}"

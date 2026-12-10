@@ -69,7 +69,7 @@ Any number of decimals typed. Silver keeps what the file sends (CLAUDE.md, Data 
 
 | what is sent | what it means | allowed in |
 |---|---|---|
-| `n.a` | that value not read that day: written by Submit in every value left empty, as the draft is made ready (decided 2026-12-10, not built yet) | any value, EC and WC each both or neither; all four in a skipped row. A skipped row reaches silver, so it replaces that side's earlier row of the day |
+| `n.a` | that value not read that day: written by Submit in every value left empty, as the draft is made ready (built 2026-12-10) | any value, EC and WC each both or neither; all four in a skipped row. A skipped row reaches silver, so it replaces that side's earlier row of the day |
 | empty | in the draft, a value not typed yet: a cleared cell. Never sent once Submit writes `n.a`; until then, as `n.a` | as `n.a` |
 
 Both are null from staging on (CLAUDE.md, Data rules). A cell never takes `n.a` typed: the web app takes digits only.
@@ -117,7 +117,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
   - `reading_status`: `in_progress` when the day's draft is made, and until Submit, whatever is typed. Submit sets it on every row from its values: `measured` with a value, `skipped` without (empty or `n.a`). Set again at each Submit, so a row typed after one is `measured` at the next
   - `date_time`, to the microsecond: set by Submit, the same moment on every row. Empty until the first Submit
 - **Which day a submission belongs to**: the day of the Submit, which names the file and stamps every row with the same moment. A second Submit of the day replaces the day, with no question: the grid shows what it replaces.
-- **Past midnight** (2026-12-10, not built yet): a file is always one day, as above. A draft typed before midnight and submitted after is the day of the Submit: the user's to check, as the values are.
+- **Past midnight** (2026-12-10): a file is always one day, as above. A draft typed before midnight and submitted after is the day of the Submit: the user's to check, as the values are.
 
 ### One page, `/grosens_readings`
 
@@ -144,7 +144,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 ### Submit
 
-- Makes the draft ready (not built yet: `.scratch/webapps-shared-code/02b_review_of_01_02.md`): every row `measured` or `skipped` from its values, `date_time` now on every row, every value left empty `n.a`.
+- Makes the draft ready (`prepare_for_submit`, built 2026-12-10): every row `measured` or `skipped` from its values, `date_time` now on every row, every value left empty `n.a`.
 - Copies the day's draft as it is, every row, to `USER_FILES_MOUNT/grosens_readings/<yyyy-mm-dd>.csv`, overwriting the day's file.
 - Then the load through Airflow, in the load dialog, one at a time for the app, found again by a page opened while it runs.
 - Published: the dialog says so, with the rows replaced. The grid stays as it is.

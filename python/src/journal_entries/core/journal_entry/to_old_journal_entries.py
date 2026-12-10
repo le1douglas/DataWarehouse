@@ -13,9 +13,8 @@ import csv
 from datetime import datetime
 from pathlib import Path
 
+from _shared.core.work_in_progress_csv import IN_PROGRESS, NOT_AVAILABLE, SKIPPED
 from _shared.settings import TIMEZONE
-from journal_entries.core.journal_entry.journal_entry import IN_PROGRESS, SKIPPED
-from journal_entries.core.journal_entry.journal_entry_csv import NOT_AVAILABLE
 from journal_entries.settings import WalkSettings
 
 OLD_CSV_COLUMNS = (
@@ -65,11 +64,11 @@ def _to_old_row(row: dict[str, str]) -> dict[str, str]:
     """
     if row["reading_status"] == SKIPPED:
         row = {**row, "ml": "0", "ec": "0", "ph": "0", "temperature": "0"}
-    notes = " ".join(value for value in (_old_value(row["ml"]), row["remarks"]) if value)
+    notes = " ".join(value for value in (_old_value(row["ml"]), _old_value(row["remarks"])) if value)
     old_row = dict.fromkeys(OLD_CSV_COLUMNS, "")
     old_row.update(
         date_time=_old_date_time(row["date_time"]),
-        subject=f"{row['device']} - Measurement",
+        subject=f"{_old_value(row['device'])} - Measurement",
         notes=notes,
         type="measurement",
         ec=_old_value(row["ec"]),

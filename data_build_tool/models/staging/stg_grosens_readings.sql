@@ -12,7 +12,7 @@ with
     ),
 
     -- empty means null
-    -- - n.a becomes null in cast_select, as it cannot be cast. the web app never writes it
+    -- - n.a becomes null in cast_select: Submit writes it in every value left empty
     nullify_empty as (
         select
             row_id,

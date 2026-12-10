@@ -9,13 +9,10 @@ are the shared WorkInProgressCsv's.
 
 from datetime import datetime
 
-from _shared.core.work_in_progress_csv import IN_PROGRESS, WorkInProgressCsv, format_date_time
+from _shared.core.work_in_progress_csv import IN_PROGRESS, NOT_AVAILABLE, WorkInProgressCsv, format_date_time
 from _shared.settings import TIMEZONE
 from journal_entries.core.journal_entry.journal_entry import METRICS, AbsolutePosition, JournalEntry
 from journal_entries.settings import WALKS
-
-# a value not taken: None in a journal entry. never an empty string, so staging tells it from a value lost on the way
-NOT_AVAILABLE = "n.a"
 
 
 class JournalEntryCsv(WorkInProgressCsv):
@@ -63,11 +60,6 @@ class JournalEntryCsv(WorkInProgressCsv):
         else:
             self.reset_row(position)
 
-    def read_text(self) -> str:
-        """The csv as it is on disk, made when missing."""
-        self.read_rows()
-        return self.path.read_text()
-
 
 def format_value(value: str | None) -> str:
     """The ml or a live value as the csv writes it: as it is, n.a for none."""
@@ -93,7 +85,8 @@ def _format_row(entry: JournalEntry) -> dict[str, str]:
 
 
 def _parse_row(row: dict[str, str]) -> JournalEntry:
-    """The journal entry of a row: n.a becomes None, the ml and live values stay text as they are.
+    """The journal entry of a row: n.a becomes None, the ml and live values stay text as they are. In device and
+    remarks it becomes empty, their none: Submit writes it there, and a draft not published is read again.
 
     - in_progress: a new entry of its position, its date_time none. any value a review set in it is not read, as the
       walk page fills it
@@ -106,9 +99,9 @@ def _parse_row(row: dict[str, str]) -> JournalEntry:
         room=row["room"],
         bench=row["bench"],
         date_time=datetime.fromisoformat(row["date_time"]).astimezone(TIMEZONE),
-        device=row["device"],
+        device=_parse_text(row["device"]),
         ml=_parse_value(row["ml"]),
-        remarks=row["remarks"],
+        remarks=_parse_text(row["remarks"]),
         reading_status=row["reading_status"],
         **live,
     )
@@ -116,3 +109,7 @@ def _parse_row(row: dict[str, str]) -> JournalEntry:
 
 def _parse_value(text: str) -> str | None:
     return None if text == NOT_AVAILABLE else text
+
+
+def _parse_text(text: str) -> str:
+    return "" if text == NOT_AVAILABLE else text

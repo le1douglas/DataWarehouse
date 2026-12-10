@@ -2,7 +2,7 @@
 # - cast_select casts to these types, the contract checks the view against them, silver takes them
 # - an uncastable value is null, so not_null reports it; range and relationship tests ignore nulls, so it
 #   gives one error
-# - n.a becomes null too, as it cannot be cast. reading_status, sent by the web app and trusted, says where a null
+# - n.a becomes null too, before the cast, remarks and device included. reading_status, sent by the web app and trusted, says where a null
 #   is allowed: not_null runs only where the value is due, so a skipped room and an unreliable reading pass
 # - a data test's description is the message the user sees
 models:

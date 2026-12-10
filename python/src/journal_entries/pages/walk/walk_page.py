@@ -19,6 +19,7 @@ the page (ui/pen_link.py).
 
 from nicegui import events, ui
 
+from _shared.core.warehouse.submission import get_running_submission
 from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.status_bar import StatusBar
 from journal_entries.core.journal_entry.journal_entry import AbsolutePosition
@@ -27,7 +28,6 @@ from journal_entries.core.pens.mock_pen import MockPen
 from journal_entries.core.pens.one_pen import OnePen
 from journal_entries.core.pens.pen import Pen
 from journal_entries.core.walk.walk import Walk
-from journal_entries.core.walk.walk_submission import get_running_submission
 from journal_entries.pages.walk.ui.connect_dialog import ConnectDialog
 from journal_entries.pages.walk.ui.journal_entry_card import JournalEntryCard, format_bench_spot_label
 from journal_entries.pages.walk.ui.pen_link import link_mock_pen, link_one_pen
@@ -44,8 +44,9 @@ def draw_walk_page(name: str) -> None:
     if name not in WALKS:
         ui.navigate.to("/journal_entries")
         return
+    journal = JournalEntryCsv(name)
     # its review page shows the load until it ends: the csv is not changed while it is loaded
-    if get_running_submission(name) is not None:
+    if get_running_submission(journal) is not None:
         ui.navigate.to(f"/journal_entries/{name}/review")
         return
     ui.page_title(f"{name.capitalize()} walk")
@@ -55,7 +56,7 @@ def draw_walk_page(name: str) -> None:
     ui.query(".nicegui-content").classes("h-screen")
 
     # local to the page. one visitor at a time works on the csv
-    walk = Walk(WALKS[name], JournalEntryCsv(name))
+    walk = Walk(WALKS[name], journal)
 
     def move_room(step: int) -> None:
         """Moves to the room step rooms away: what is typed in every card is kept, so nothing to ask."""

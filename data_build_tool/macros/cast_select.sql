@@ -29,6 +29,7 @@
 
 {#
     the final select of stg_<dataset>: row_id unchanged, every other column cast to its declared type
+    - n.a (the not_available var) becomes null before the cast, whatever the type, text too: a value not taken
     - a value that cannot be cast becomes null and fails not_null: every bad row is reported, not only the first
 #}
 {% macro cast_select(cte) %}
@@ -36,7 +37,10 @@ select
     row_id
     {%- for col in declared_columns() %}
         {%- set name = adapter.quote(col.name) %}
-    , case when {{ castable(col) }} then {{ name }}::{{ col.data_type }} end as {{ name }}
+    , case
+        when {{ name }} = '{{ var("not_available") }}' then null
+        when {{ castable(col) }} then {{ name }}::{{ col.data_type }}
+    end as {{ name }}
     {%- endfor %}
 from {{ cte }}
 {% endmacro %}

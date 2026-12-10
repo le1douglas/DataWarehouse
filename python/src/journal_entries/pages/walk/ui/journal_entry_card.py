@@ -12,8 +12,9 @@ from journal_entries.core.journal_entry.journal_entry import (
     AbsolutePosition,
     JournalEntry,
 )
-from journal_entries.core.journal_entry.journal_entry_csv import format_value
 
+# a value not taken, as the card shows it
+NOT_AVAILABLE = "n.a"
 # the look of the card by its status
 CONFIRMED_LOOK = "bg-green-1"
 SELECTED_LOOK = "ring-4 ring-blue-500"
@@ -109,10 +110,10 @@ class JournalEntryCard(ui.card):
         """Its values, read only, and Delete."""
         self.classes(CONFIRMED_LOOK)
         for metric, value in self._values.items():
-            value.set_text(format_value(getattr(entry, metric)))
+            value.set_text(_format_value(getattr(entry, metric)))
         # no mask: the ml as the csv has it, such as 2x set by the review, not cut to its digits
         self._ml.props(remove="mask")
-        self._ml.value = format_value(entry.ml)
+        self._ml.value = _format_value(entry.ml)
         self._remarks.value = entry.remarks
         # read only, not disabled: shown as clearly as when it was typed
         for field in self._fields:
@@ -197,7 +198,12 @@ def _format_ml_field(ml: str | None) -> str:
 
 
 def _format_shown_value(value: str | None) -> str:
-    """A live value as the card shows it: – until it is received, then as the csv writes it."""
+    """A live value as the card shows it: – until it is received, then as a confirmed one."""
     if value == NOT_RECEIVED:
         return "–"
-    return format_value(value)
+    return _format_value(value)
+
+
+def _format_value(value: str | None) -> str:
+    """The ml or a live value as the card shows it: as it is, n.a for none."""
+    return NOT_AVAILABLE if value is None else value

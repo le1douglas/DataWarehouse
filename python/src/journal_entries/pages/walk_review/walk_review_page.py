@@ -3,14 +3,15 @@ the submission."""
 
 from nicegui import background_tasks, ui
 
-from _shared.core.warehouse.submission import Submission
+from _shared.core.warehouse.submission import Submission, get_running_submission
 from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.load_dialog import LoadDialog
 from _shared.ui.load_report_box import LoadReportBox
 from _shared.ui.status_bar import StatusBar
 from _shared.ui.work_in_progress_grid import WorkInProgressGrid
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
-from journal_entries.core.walk.walk_submission import WalkSubmission, get_running_submission, is_submit_allowed
+from journal_entries.core.walk.walk import is_review_allowed
+from journal_entries.core.walk.walk_submission import WalkSubmission
 from journal_entries.settings import WALKS
 
 
@@ -29,24 +30,32 @@ def draw_walk_review_page(name: str) -> None:
         return
     journal = JournalEntryCsv(name)
     # reviewed only when submitted: a walk not complete goes back to its page, but with always allow review set
-    if not is_submit_allowed(name, journal):
+    if not is_review_allowed(journal):
         ui.navigate.to(f"/journal_entries/{name}")
         return
 
     async def submit() -> None:
-        """Writes today's submission of the walk, then loads it. Asks first when today's submission is there: Cancel
-        keeps it, Replace overwrites it, and its load replaces the day's readings in the warehouse too.
+        """Makes the csv ready, writes today's submission of the walk, then loads it. Asks first when today's
+        submission is there: Cancel keeps it, Replace overwrites it, and its load replaces the day's readings in the
+        warehouse too.
+
+        - made ready before the question, as its moment names the file: Cancel leaves n.a in the empty values, read
+          back as empty
 
         - one question for both: the user sees one submission of the day, not a file and a warehouse
         - a load of the walk running, started in another tab: nothing written, the file it reads stays as it is
         """
-        submission = WalkSubmission(name, journal)
+        try:
+            submission = WalkSubmission(journal, journal.prepare_for_submit())
+        except (OSError, ValueError) as error:
+            ui.notify(f"Not submitted: {error}", type="negative")
+            return
         if submission.is_overwriting() and not await confirm_dialog.ask(
             f"The {name} walk was already submitted today. Replace its readings with these?", "Replace", "save"
         ):
             return
         # after the question, as a load may start while it is asked: nothing awaited from here to start_load
-        if get_running_submission(name) is not None:
+        if get_running_submission(journal) is not None:
             ui.notify(f"Not submitted: a submission of the {name} walk is loading, open the page again", type="warning")
             return
         try:
@@ -98,7 +107,7 @@ def draw_walk_review_page(name: str) -> None:
     with status_bar.right:
         submit_button = ui.button("Submit", icon="send", on_click=submit).props("flat")
         # asked once: the grid adds, deletes and moves no row, so the walk stays as complete as it was
-        submit_button.set_enabled(is_submit_allowed(name, journal))
+        submit_button.set_enabled(is_review_allowed(journal))
     # one dialog for the page: a submission that would overwrite one
     confirm_dialog = ConfirmDialog()
     # one for the page: open while a submission loads, and after it when published
@@ -107,6 +116,6 @@ def draw_walk_review_page(name: str) -> None:
     report_box = LoadReportBox()
     grid = WorkInProgressGrid(journal).classes("w-full grow")
     # opened while a submission of the walk loads, such as after a refresh or in another tab: waits for it too
-    running_submission = get_running_submission(name)
+    running_submission = get_running_submission(journal)
     if running_submission is not None:
         background_tasks.create(show_load(running_submission), name="show the running load", context=ui.context.client)
