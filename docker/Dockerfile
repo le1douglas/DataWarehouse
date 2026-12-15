@@ -20,7 +20,7 @@
 # one base for every image. its env is the pipeline's, which the web apps ignore
 # - by digest, the multi-platform index: every build gets the same base until the digest is changed here.
 #   dependabot proposes each new one (.github/dependabot.yml)
-FROM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170 AS base
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS base
 
 # - PATH: airflow and dbt from any folder, each with the python of its own venv
 # - UV_COMPILE_BYTECODE: the .pyc files written at install, as pip did, so airflow and dbt start without compiling
