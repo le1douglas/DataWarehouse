@@ -3,7 +3,7 @@ only, and the pen and always allow review."""
 
 from nicegui import events, ui
 
-from _shared.core.warehouse.submission import get_submit_dir
+from _shared.core.warehouse.submitted_files import get_file_name, get_submit_dir
 from _shared.settings import TIMEZONE
 from journal_entries import settings
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
@@ -35,7 +35,7 @@ def _show_shared_settings() -> None:
     ui.input("Timezone", value=TIMEZONE.key).props("readonly").classes("w-full")
     submit_dir = get_submit_dir(JournalEntryCsv.DATASET)
     ui.input("Submission folder", value=str(submit_dir)).props("readonly").classes("w-full")
-    # temporary: the same submission in the old format, as long as the review writes it
+    # temporary: the same submission in the old format, as long as a published load writes it
     ui.input("Old submission folder", value=str(settings.OLD_SUBMIT_DIR)).props("readonly").classes("w-full")
     ui.select(settings.PENS, label="Pen", value=settings.get_pen(), on_change=_set_pen).classes("w-full")
     ui.switch("Always allow review", value=settings.get_always_allow_review(), on_change=_set_always_allow_review)
@@ -56,4 +56,4 @@ def _show_walk_settings(name: str, walk_settings: settings.WalkSettings) -> None
     ui.input("Benches", value=", ".join(walk_settings.benches)).props("readonly").classes("w-full")
     ui.textarea("Spots", value=", ".join(walk_settings.spots)).props("readonly autogrow").classes("w-full")
     ui.input("Csv", value=str(JournalEntryCsv(name).path)).props("readonly").classes("w-full")
-    ui.input("Submission name", value=f"<yyyy-mm-dd>-{name}.csv").props("readonly").classes("w-full")
+    ui.input("Submission name", value=get_file_name(name, "<yyyy-mm-dd>")).props("readonly").classes("w-full")

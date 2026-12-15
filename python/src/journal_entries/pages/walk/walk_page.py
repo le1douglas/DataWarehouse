@@ -17,11 +17,17 @@ The page knows nothing of the pen's bytes: the pen, a OnePen connected by the br
 the page (ui/pen_link.py).
 """
 
+from datetime import datetime
+
 from nicegui import events, ui
 
+from _shared.core.warehouse.load_events import LoadListener
 from _shared.core.warehouse.submission import get_running_submission
+from _shared.core.warehouse.submitted_files import start_over_if_submitted_earlier
+from _shared.settings import TIMEZONE
 from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.status_bar import StatusBar
+from _shared.ui.submit_flow import hear_loads
 from journal_entries.core.journal_entry.journal_entry import AbsolutePosition
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from journal_entries.core.pens.mock_pen import MockPen
@@ -40,17 +46,21 @@ from journal_entries.settings import WALKS, get_pen
 @ui.page("/journal_entries/{name}")
 def draw_walk_page(name: str) -> None:
     """The walk of the name, such as morning. Another name goes back to the home page, a walk whose submission
-    loads to its review page."""
+    loads to its review page: when the page opens, and when a load of the walk starts while it is open, such as from
+    another tab."""
     if name not in WALKS:
         ui.navigate.to("/journal_entries")
         return
     draft = JournalEntryCsv(name)
+    # a walk submitted as it is on an earlier day removed: a new day's walk starts empty
+    start_over_if_submitted_earlier(draft, datetime.now(TIMEZONE).date())
     # its review page shows the load until it ends: the draft is not changed while it is loaded
     if get_running_submission(draft) is not None:
         ui.navigate.to(f"/journal_entries/{name}/review")
         return
     ui.page_title(f"{name.capitalize()} walk")
     review_url = f"/journal_entries/{name}/review"
+    hear_loads(draft, LoadListener(on_load_started=lambda _: ui.navigate.to(review_url)))
 
     # the screen's height, so the cards can fill what the status bar leaves. more scrolls in the room panels
     ui.query(".nicegui-content").classes("h-screen")

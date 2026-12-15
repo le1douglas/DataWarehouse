@@ -255,11 +255,12 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 - the file goes to the dataset's user files folder, `USER_FILES_MOUNT / "<dataset>"` (`<web app>/settings.py`), made when missing: the webapps container mounts the whole user files folder (`docker/compose.yaml`, the `webapps` service's `volumes`), so nothing there changes.
 - the load is started through Airflow's API (`_shared/core/warehouse/load_dataset.py`), and the failures it reports shown row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).
 - what the app reuses:
-  - `Submission` (`_shared/core/warehouse/submission.py`): the file's load, its steps, one load per key at a time, found again by a page opened while it runs.
-  - in `_shared/ui/`: `LoadDialog`, `LoadReportBox`, `FailureTooltip`, `StatusBar`, `ConfirmDialog`.
+  - `Submission` (`_shared/core/warehouse/submission.py`): the draft copied to its file, the file's load, its steps, one load per draft at a time, found again by a page opened while it runs.
+  - the submitted file's name and the start-over of a draft submitted on an earlier day (`_shared/core/warehouse/submitted_files.py`), and who hears a load: the dataset's hooks and the open pages (`_shared/core/warehouse/load_events.py`).
+  - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`.
 - what the app writes itself (GroSens' in `grosens_readings/`):
   - its csv module, `core/<dataset>_csv.py`: `DATASET`, the columns read from bronze, the rows, the rule of a typed value.
-  - its `Submission` subclass, `core/<dataset>_submission.py`: the file's name, how it is written (`write`), its key.
+  - its hooks on a load, if any, such as a file written once published: a `LoadListener` registered in `web_app.py` (`add_dataset_hooks`).
   - its grid or form: the shared `WorkInProgressGrid` (`_shared/ui/`), subclassed only for behaviour of its own, such as what a cell takes and how it is written (`read_cell_input`). A row's grid row id is its place in the draft, AG Grid's own; a failure's `load_record_number` is the row's place in the submitted file, the draft copied, 0 for the first: its grid row id.
 
 ### 3.3 Its tests on dev

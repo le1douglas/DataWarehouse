@@ -1,56 +1,45 @@
-"""A file submitted to its dataset's folder of the user files, then its load: what every web app's Submit shares,
-nothing of how it is shown, nor of how the file is written (the web app's own).
+"""One submission of a draft: its file written to its dataset's folder of the user files (submitted_files.py), then
+its load, a run of load_dataset. What every web app's Submit shares, nothing of how it is shown.
 
-- only once the file is written, the submission is loaded, a run of load_dataset
-- published: on_published is called, such as a walk's csv removed. anything else: the file stays, to be fixed and
-  submitted again
-- the load is the server's, not the page's: one per key at a time, found again by a page opened while it runs
-  (get_running_submission)
+- only once the file is written, the submission is loaded
+- the load's events announced to whoever hears them (load_events.py)
+- anything but published: the file stays, to be fixed and submitted again
+- the load is the server's, not the page's: one per key at a time, whether or not a page waits for it, found by a
+  page opened while it runs (get_running_submission)
 - the load's steps kept as they come (steps): a page opened while it runs shows where it stands at once
 """
 
 import asyncio
 import logging
 import shutil
-from abc import ABC, abstractmethod
-from collections.abc import Callable
-from pathlib import Path
+from datetime import datetime
 
 import httpx
 
 from _shared.core.warehouse import load_dataset
+from _shared.core.warehouse.load_events import announce, get_load_key
 from _shared.core.warehouse.load_outcome import LoadOutcome, read_load_outcome
 from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS, LoadStep
+from _shared.core.warehouse.submitted_files import get_file_name, get_submit_dir
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
-from _shared.settings import USER_FILES_MOUNT
 
 logger = logging.getLogger(__name__)
 
 
-def get_submit_dir(dataset: str) -> Path:
-    """The dataset's folder of the user files, which its loads read: USER_FILES_MOUNT/<dataset>. Made when a file is
-    copied there."""
-    return USER_FILES_MOUNT / dataset
-
-
-class Submission(ABC):
-    """One submission of a draft, a file named file_name in its dataset's folder of the user files, and its load.
+class Submission:
+    """One submission of a draft, made at moment: its file in its dataset's folder of the user files, and its load.
 
     - key: the draft's, what runs one load at a time, unique across the web apps: <dataset>/<name>, such as
-      journal_entries/morning or grosens_readings/draft
-    - target: the file, get_submit_dir/file_name, written by the web app before start_load, such as a copy of its
-      draft (copy)
-    - on_published: called once the load is published
-    - each subclass writes its file (write): one without it cannot be made
+      journal_entries/morning or grosens_readings/grosens
+    - target: the file, get_submit_dir/get_file_name, named by the moment's day, written before start_load (write)
     """
 
-    def __init__(
-        self, draft: WorkInProgressCsv, file_name: str, on_published: Callable[[], None] = lambda: None
-    ) -> None:
-        self.key = _get_key(draft)
+    def __init__(self, draft: WorkInProgressCsv, moment: datetime) -> None:
+        self.key = get_load_key(draft)
         self.dataset = draft.DATASET
-        self.target = get_submit_dir(self.dataset) / file_name
-        self._on_published = on_published
+        self.target = get_submit_dir(self.dataset) / get_file_name(draft.name, f"{moment:%Y-%m-%d}")
+        self._draft = draft
+        # the load's task, kept from garbage collection while it runs: how it ends is heard, never awaited
         self._load_task: asyncio.Task[LoadOutcome] | None = None
         self._steps: tuple[LoadStep, ...] = ()
 
@@ -64,19 +53,14 @@ class Submission(ABC):
         """
         return self._steps
 
-    @abstractmethod
     def write(self) -> None:
-        """Writes the file to target, overwriting one there, before start_load. The subclass's.
+        """Copies the draft to target as it is, overwriting a file there, before start_load: nothing added on the way.
+        Makes the folder of target when missing.
 
-        - OSError: a file could not be written
-        - ValueError: what is written cannot be, such as a header not recognized
+        - OSError: the file could not be written
         """
-
-    def copy(self, source: Path) -> None:
-        """Copies source to target as it is, such as the web app's draft, overwriting a file there. Makes the folder
-        of target when missing."""
         self.target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, self.target)
+        shutil.copyfile(self._draft.path, self.target)
 
     def is_overwriting(self) -> bool:
         """Whether the file is already there, which writing it overwrites."""
@@ -84,7 +68,7 @@ class Submission(ABC):
 
     def start_load(self) -> None:
         """Starts the load of the file written: the key's running submission until the load ends, whether or not
-        anything waits for it.
+        anything waits for it. Announces on_load_started.
 
         - RuntimeError: a load of the key runs already
         """
@@ -93,22 +77,29 @@ class Submission(ABC):
         self._steps = FIRST_LOAD_STEPS
         self._load_task = asyncio.create_task(self._load(), name=f"load of {self.target.name}")
         _running_submissions[self.key] = self
-        self._load_task.add_done_callback(lambda _: _running_submissions.pop(self.key))
-
-    async def wait_for_load(self) -> LoadOutcome:
-        """Waits for the load started to end, and returns its outcome. Once ended, the outcome at once.
-
-        - shielded: a caller that stops waiting, such as a page closed, does not stop the load
-        - RuntimeError: no load started
-        """
-        if self._load_task is None:
-            raise RuntimeError(f"no load of {self.target.name} started")
-        return await asyncio.shield(self._load_task)
+        announce(self, lambda listener: listener.on_load_started(self))
 
     async def _load(self) -> LoadOutcome:
-        """Loads the file written, waits for the load to end, and calls on_published when it is published.
+        """Loads the file written, waits for the load to end, then announces how it ended: on_load_published or
+        on_load_not_published, with its outcome.
 
-        - its end logged, as the page that shows it may be gone: a warning when there is no report
+        - ended before the announcement: no longer the key's running submission, so a Submit it starts is a new load
+        - stopped, such as the server shut down: nothing announced
+        """
+        try:
+            outcome = await self._read_outcome()
+        finally:
+            _running_submissions.pop(self.key, None)
+        if outcome.is_published:
+            announce(self, lambda listener: listener.on_load_published(self, outcome))
+        else:
+            announce(self, lambda listener: listener.on_load_not_published(self, outcome))
+        return outcome
+
+    async def _read_outcome(self) -> LoadOutcome:
+        """Loads the file written, waits for the load to end, and returns how it ended.
+
+        - its end logged, as no page may show it: a warning when there is no report
         """
         try:
             report = await load_dataset.load_file(self.dataset, self.target, on_steps=self._set_steps)
@@ -122,8 +113,6 @@ class Submission(ABC):
             )
         outcome = read_load_outcome(report)
         logger.info("%s: %s", self.target.name, outcome.headline)
-        if outcome.is_published:
-            self._on_published()
         return outcome
 
     def _set_steps(self, steps: tuple[LoadStep, ...]) -> None:
@@ -139,10 +128,5 @@ _running_submissions: dict[str, Submission] = {}
 
 def get_running_submission(draft: WorkInProgressCsv) -> Submission | None:
     """The draft's submission whose load runs, or None when none runs: for a page opened while it runs, such as after
-    a refresh or in another tab, to wait for it too (wait_for_load)."""
-    return _running_submissions.get(_get_key(draft))
-
-
-def _get_key(draft: WorkInProgressCsv) -> str:
-    """The draft's key among the submissions of every web app, <dataset>/<name>: one load per draft at a time."""
-    return f"{draft.DATASET}/{draft.name}"
+    a refresh or in another tab, to follow it too, its end heard as its events (add_page_listener)."""
+    return _running_submissions.get(get_load_key(draft))

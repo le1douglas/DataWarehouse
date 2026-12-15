@@ -14,14 +14,15 @@ class JournalEntryCsv(WorkInProgressCsv[JournalEntry]):
     """The csv of the walk of the name in WALKS, journal_entries/<walk>.csv: one row per absolute position of the
     walk, in walk order.
 
-    - one csv per walk: removed once the review page has submitted it, the next read makes it again, every row
-      in_progress, its values empty: a walk starts empty
+    - one csv per walk, a day's: each walk is done once a day. kept once submitted: opened again the same day, the walk
+      shows what was submitted, and a Submit again is a correction. it starts over the next day once submitted as it
+      is (the shared start_over_if_submitted_earlier): every row in_progress, its values empty
     - a row in_progress holds what is typed in its card, written at each change, and what the review or a Submit
       that failed set in it
     - the walk page writes one row at a time, by its key (write_row, reset_row). the review page sets values in place
     """
 
-    # its bronze table is brnz_journal_entries, and its submission a load of it (walk_submission.py)
+    # its bronze table is brnz_journal_entries, and its submission a load of it (the shared Submission)
     DATASET = "journal_entries"
     ROW = JournalEntry
 

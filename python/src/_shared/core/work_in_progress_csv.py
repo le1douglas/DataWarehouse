@@ -16,11 +16,10 @@ from pathlib import Path
 
 from _shared.core.warehouse import bronze_columns
 from _shared.core.work_in_progress_row import NOT_AVAILABLE, WorkInProgressRow
-from _shared.settings import TIMEZONE
 
 
 class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
-    """The draft of the name, <WORK_IN_PROGRESS_MOUNT>/<dataset>/<name>.csv, such as grosens_readings/draft.csv,
+    """The draft of the name, <WORK_IN_PROGRESS_MOUNT>/<dataset>/<name>.csv, such as grosens_readings/grosens.csv,
     each row a ROW.
 
     - in the work-in-progress volume: it outlives a refresh and the container, and dev and prod each have their own
@@ -91,23 +90,22 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
         """Sets the row of the key back to the row it is made with: its key, in_progress, every other value empty."""
         self.write_row(self.ROW.initial(key))
 
-    def prepare_for_submit(self) -> datetime:
-        """Makes the draft ready for Submit, by writing the csv once. Returns the moment of the Submit, taken once.
+    def prepare_for_submit(self, moment: datetime) -> None:
+        """Makes the draft ready for Submit, by writing the csv once. moment: the Submit's, taken by whoever submits,
+        which also names the file.
 
         - first the dataset's own changes, given the rows and the moment (_prepare_for_submit_custom_rules)
         - then every value left empty n.a, in the value columns only (ROW.get_value_columns): not taken
         - again at each Submit: a value typed after one replaces its n.a, one cleared is n.a again
         """
-        now = datetime.now(TIMEZONE)
         rows = self.read_rows()
-        self._prepare_for_submit_custom_rules(rows, now)
+        self._prepare_for_submit_custom_rules(rows, moment)
         value_columns = self.ROW.get_value_columns()
         for row in rows:
             for column in value_columns:
                 if getattr(row, column) == "":
                     setattr(row, column, NOT_AVAILABLE)
         self._write_rows(rows)
-        return now
 
     def delete(self) -> None:
         """Removes the file: the next read makes it again, new."""

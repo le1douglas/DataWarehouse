@@ -1,5 +1,6 @@
 """Temporary: the csv of a walk in the old journal entries format, the Bluelab export written before the new csv
-schema. Written by the review page's Submit, next to the new csv, until nothing reads the old format.
+schema. Written once a load of a walk is published, from its submitted file, until nothing reads the old format: the
+dataset's on_load_published, registered by web_app.py.
 
 The old format has no spot, bench or reading_status:
 - a spot is told only by its place in its room, so the rows are in the walk's order: the draft's, as it was made
@@ -13,8 +14,11 @@ import csv
 from datetime import datetime
 from pathlib import Path
 
+from _shared.core.warehouse.load_outcome import LoadOutcome
+from _shared.core.warehouse.submission import Submission
 from _shared.core.work_in_progress_row import IN_PROGRESS, NOT_AVAILABLE, SKIPPED
 from _shared.settings import TIMEZONE
+from journal_entries.settings import OLD_SUBMIT_DIR
 
 OLD_CSV_COLUMNS = (
     "date_time",
@@ -31,6 +35,18 @@ OLD_CSV_COLUMNS = (
     "media",
     "tags",
 )
+
+
+def write_old_format(submission: Submission, outcome: LoadOutcome) -> None:  # noqa: ARG001
+    """The dataset's on_load_published: the submitted file in the old format, OLD_SUBMIT_DIR under the same name,
+    overwriting a file there. Only for a published load.
+
+    - outcome: not read, given to every on_load_published
+    - OSError: a file could not be read or written, logged by the submission
+    """
+    with submission.target.open(newline="") as file:
+        rows = list(csv.DictReader(file))
+    write_old_journal_entries(rows, OLD_SUBMIT_DIR / submission.target.name)
 
 
 def write_old_journal_entries(rows: list[dict[str, str]], target: Path) -> None:
