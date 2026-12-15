@@ -23,7 +23,7 @@ class Walk:
       each confirm, skip and delete writes its own row
     - what it keeps is the page's, lost with it: the unconfirmed entries the page has shown (_unconfirmed), with the
       ml and remarks typed in them, in any room, and the pen's live values of the selected one. no copy of the csv:
-      an unconfirmed row holds its key only
+      an unconfirmed entry is read from its row as it is, the first time
     - a room is the entries with its name: there is no room object
     - open_room: the name of the room shown and worked on, set only by go_to_room
     - selected: the absolute position of the entry being measured, or None. set only by select: an unconfirmed
@@ -137,10 +137,10 @@ class Walk:
     def delete(self, position: AbsolutePosition) -> None:
         """Empties the confirmed entry at the position, of the open room, and selects it."""
         entry = self._read_entries()[position]
-        if not entry.is_confirmed():
+        if entry.is_in_progress():
             raise ValueError(f"{position} is not confirmed")
-        room, bench, spot = position
-        self._write(JournalEntry(spot, room=room, bench=bench))
+        self.journal.reset_row(position)
+        self._unconfirmed.pop(position, None)
         self.select(position)
 
     def read_csv_text(self) -> str:
@@ -154,20 +154,19 @@ class Walk:
           dropped: the csv wins
         - unconfirmed: the page's, made from its row the first time it is read
         """
-        entries = self.journal.read_entries()
+        entries = {entry.get_key(): entry for entry in self.journal.read_rows()}
         for position, entry in entries.items():
-            if entry.is_confirmed():
+            if not entry.is_in_progress():
                 self._unconfirmed.pop(position, None)
             else:
                 entries[position] = self._unconfirmed.setdefault(position, entry)
         return entries
 
     def _write(self, entry: JournalEntry) -> None:
-        """Writes the entry to its row of the csv, then drops the page's unconfirmed entry of its position: a
-        confirmed one is the csv's, a deleted one made again from its row at the next read. A write that fails
-        keeps it, with what is typed."""
-        self.journal.write_entry(entry)
-        self._unconfirmed.pop(entry.get_absolute_position(), None)
+        """Writes the confirmed entry to its row of the csv, then drops the page's unconfirmed entry of its position:
+        the csv's from now on. A write that fails keeps it, with what is typed."""
+        self.journal.write_row(entry)
+        self._unconfirmed.pop(entry.get_key(), None)
 
     def _select_next(self) -> None:
         """The next unconfirmed entry of the open room after the one just confirmed, round the room as the right
@@ -179,12 +178,12 @@ class Walk:
 
     def _get_selected_index(self) -> int:
         """The place of the selected entry in the open room, 0 for the first. Only called with one selected."""
-        positions = [entry.get_absolute_position() for entry in self.get_entries(self.open_room)]
+        positions = [entry.get_key() for entry in self.get_entries(self.open_room)]
         return positions.index(self.selected)
 
     def _is_selectable(self, entry: JournalEntry) -> bool:
         """Unconfirmed and of the open room: a confirmed entry is only deleted."""
-        return not entry.is_confirmed() and entry.room == self.open_room
+        return entry.is_in_progress() and entry.room == self.open_room
 
     def _find_selectable(self, start: int, step: int, wrap: bool) -> AbsolutePosition | None:
         """The first selectable entry of the open room after the index start, stepping by step in walk order: 1
@@ -200,4 +199,4 @@ class Walk:
             end = len(entries) if step > 0 else -1
             indexes = list(range(start + step, end, step))
         ahead = (entries[i] for i in indexes)
-        return next((entry.get_absolute_position() for entry in ahead if self._is_selectable(entry)), None)
+        return next((entry.get_key() for entry in ahead if self._is_selectable(entry)), None)

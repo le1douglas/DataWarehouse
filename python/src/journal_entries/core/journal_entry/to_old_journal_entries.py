@@ -13,7 +13,7 @@ import csv
 from datetime import datetime
 from pathlib import Path
 
-from _shared.core.work_in_progress_csv import IN_PROGRESS, NOT_AVAILABLE, SKIPPED
+from _shared.core.work_in_progress_row import IN_PROGRESS, NOT_AVAILABLE, SKIPPED
 from _shared.settings import TIMEZONE
 from journal_entries.settings import WalkSettings
 

@@ -39,8 +39,8 @@ def draw_walk_review_page(name: str) -> None:
         submission is there: Cancel keeps it, Replace overwrites it, and its load replaces the day's readings in the
         warehouse too.
 
-        - made ready before the question, as its moment names the file: Cancel leaves n.a in the empty values, read
-          back as empty
+        - made ready before the question, as its moment names the file: Cancel leaves n.a in the empty values, shown
+          as they are on the walk page
 
         - one question for both: the user sees one submission of the day, not a file and a warehouse
         - a load of the walk running, started in another tab: nothing written, the file it reads stays as it is

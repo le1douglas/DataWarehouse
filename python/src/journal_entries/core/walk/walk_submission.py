@@ -9,6 +9,7 @@ of how it is shown.
 - one load per walk at a time, found again by a page opened while it runs (the shared get_running_submission)
 """
 
+from dataclasses import asdict
 from datetime import datetime
 
 from _shared.core.warehouse.submission import Submission
@@ -36,6 +37,6 @@ class WalkSubmission(Submission):
         - OSError: a file could not be written
         - ValueError: a row the old format cannot place, as its room, bench or spot is not of the walk
         """
-        rows = self._journal.read_rows()
+        rows = [asdict(row) for row in self._journal.read_rows()]
         self.copy(self._journal.path)
         write_old_journal_entries(rows, WALKS[self._journal.name], self.old_target)

@@ -2,23 +2,20 @@
 what Submit copies to the user files as it is.
 
 What the dataset fills its rows with is here: the room sides, the decimal separator, the reading_status and
-date_time set as the draft is made ready for Submit. The file's format and mechanics are the shared WorkInProgressCsv's.
+date_time set as the draft is made ready for Submit. A row is a GrosensReading (grosens_reading.py). The file's format
+and mechanics are the shared WorkInProgressCsv's.
 """
 
 from datetime import date, datetime
 
-from _shared.core.work_in_progress_csv import (
-    MEASURED,
-    NOT_AVAILABLE,
-    SKIPPED,
-    WorkInProgressCsv,
-    format_date_time,
-)
+from _shared.core.work_in_progress_csv import WorkInProgressCsv
+from _shared.core.work_in_progress_row import MEASURED, SKIPPED
+from grosens_readings.core.grosens_reading import GrosensReading
 from grosens_readings.settings import FLOWERING_ROOMS
 
 # the two halves of a room, each a row: left on benches 1 to 3, right on 5 to 7
 ROOM_SIDES = ("left", "right")
-# the decimal separator of the draft, the one staging reads: a , set becomes it (_format_value)
+# the decimal separator of the draft, the one staging reads: a , typed becomes it (format_value)
 _DECIMAL_SEPARATOR = "."
 
 # the draft's name, grosens_readings/draft.csv: one file, whatever the day
@@ -27,7 +24,7 @@ DRAFT_NAME = "draft"
 type RoomSide = tuple[str, str]
 
 
-class GrosensReadingsCsv(WorkInProgressCsv):
+class GrosensReadingsCsv(WorkInProgressCsv[GrosensReading]):
     """The draft of the day, grosens_readings/draft.csv: 2 rows per flowering room, left then right, in
     FLOWERING_ROOMS' order.
 
@@ -42,7 +39,7 @@ class GrosensReadingsCsv(WorkInProgressCsv):
 
     # its bronze table is brnz_grosens_readings, and its submission a load of it (grosens_readings_submission.py)
     DATASET = "grosens_readings"
-    KEY_COLUMNS = ("room", "room_side")
+    ROW = GrosensReading
 
     def __init__(self) -> None:
         super().__init__(DRAFT_NAME)
@@ -58,20 +55,18 @@ class GrosensReadingsCsv(WorkInProgressCsv):
           never submitted has none, so it is of no day, and kept: it carries over to the next day
         - a draft of an earlier day never submitted is lost
         """
-        days = {row["date_time"][:10] for row in self.read_rows() if row["date_time"]}
+        days = {row.date_time[:10] for row in self.read_rows() if row.date_time}
         if any(date.fromisoformat(day) < today for day in days):
             self.delete()
 
-    def _format_value(self, value: str) -> str:
+    def format_value(self, value: str) -> str:
         """A , becomes ., the separator staging reads: a Dutch keyboard's number pad types ,. Every value of the row is
         a number."""
         return value.replace(",", _DECIMAL_SEPARATOR)
 
-    def _prepare_for_submit_custom_rules(self, rows: list[dict[str, str]], now: datetime) -> None:
+    def _prepare_for_submit_custom_rules(self, rows: list[GrosensReading], now: datetime) -> None:
         """Every row measured with a value, skipped without one (each empty or n.a), date_time the Submit's moment on
         every row: one moment, so a file is always one day."""
-        value_columns = self.get_value_columns()
         for row in rows:
-            has_value = any(row[column] not in ("", NOT_AVAILABLE) for column in value_columns)
-            row["reading_status"] = MEASURED if has_value else SKIPPED
-            row["date_time"] = format_date_time(now)
+            row.reading_status = MEASURED if row.has_value() else SKIPPED
+            row.stamp(now)

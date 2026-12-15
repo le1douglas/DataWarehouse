@@ -5,16 +5,10 @@ from typing import Any
 
 from nicegui import ui
 
-from journal_entries.core.journal_entry.journal_entry import (
-    METRICS,
-    ML_DIGITS,
-    NOT_RECEIVED,
-    AbsolutePosition,
-    JournalEntry,
-)
+from journal_entries.core.journal_entry.journal_entry import METRICS, ML_DIGITS, AbsolutePosition, JournalEntry
 
-# a value not taken, as the card shows it
-NOT_AVAILABLE = "n.a"
+# a value not filled yet, empty, as the card shows it. n.a, not taken, is shown as it is
+NOT_FILLED = "–"
 # the look of the card by its status
 CONFIRMED_LOOK = "bg-green-1"
 SELECTED_LOOK = "ring-4 ring-blue-500"
@@ -62,7 +56,7 @@ class JournalEntryCard(ui.card):
             # the space between grows with the card, so the buttons are at its bottom
             ui.space()
             # the buttons last, drawn by each, so they are in the same place on every card
-            if entry.is_confirmed():
+            if not entry.is_in_progress():
                 self._show_confirmed(entry, on_delete)
             elif is_selected:
                 self._bind_entry(entry)
@@ -98,11 +92,11 @@ class JournalEntryCard(ui.card):
             # text with a mask of digits, not ui.number: a number field takes e, + and -, and reads 4e2 as 400
             # - inputmode: the number pad on a phone
             # - input-class: its text as the live values', its underline the only sign it is typed in
-            self._ml = ui.input(placeholder="–").props(
+            self._ml = ui.input(placeholder=NOT_FILLED).props(
                 f'mask="{"#" * ML_DIGITS}" inputmode=numeric dense hide-bottom-space '
                 'input-class="text-center font-mono text-lg"'
             )
-            self._values = {metric: ui.label("–").classes("font-mono text-lg") for metric in METRICS}
+            self._values = {metric: ui.label(NOT_FILLED).classes("font-mono text-lg") for metric in METRICS}
         self._remarks = ui.input("remarks (optional)").classes("w-full")
         self._fields = (self._ml, self._remarks)
 
@@ -110,10 +104,10 @@ class JournalEntryCard(ui.card):
         """Its values, read only, and Delete."""
         self.classes(CONFIRMED_LOOK)
         for metric, value in self._values.items():
-            value.set_text(_format_value(getattr(entry, metric)))
+            value.set_text(_format_shown_value(getattr(entry, metric)))
         # no mask: the ml as the csv has it, such as 2x set by the review, not cut to its digits
         self._ml.props(remove="mask")
-        self._ml.value = _format_value(entry.ml)
+        self._ml.value = entry.ml
         self._remarks.value = entry.remarks
         # read only, not disabled: shown as clearly as when it was typed
         for field in self._fields:
@@ -125,7 +119,8 @@ class JournalEntryCard(ui.card):
         """Bound to the unconfirmed entry, so the live values and the typing show by themselves."""
         for metric, value in self._values.items():
             value.bind_text_from(entry, metric, backward=_format_shown_value)
-        self._ml.bind_value(entry, "ml", forward=lambda text: text or None, backward=_format_ml_field)
+        # a field emptied is empty text, as in the csv
+        self._ml.bind_value(entry, "ml", forward=lambda text: text or "")
         self._remarks.bind_value(entry, "remarks")
 
     def _enable_selected(
@@ -192,18 +187,6 @@ def _format_spot_label(spot: str) -> str:
     return spot.replace("_", " ").title()
 
 
-def _format_ml_field(ml: str | None) -> str:
-    """The ml as the field shows it, empty for none."""
-    return "" if ml is None else ml
-
-
-def _format_shown_value(value: str | None) -> str:
-    """A live value as the card shows it: – until it is received, then as a confirmed one."""
-    if value == NOT_RECEIVED:
-        return "–"
-    return _format_value(value)
-
-
-def _format_value(value: str | None) -> str:
-    """The ml or a live value as the card shows it: as it is, n.a for none."""
-    return NOT_AVAILABLE if value is None else value
+def _format_shown_value(value: str) -> str:
+    """A live value as the card shows it: as it is, – while it is empty."""
+    return value or NOT_FILLED

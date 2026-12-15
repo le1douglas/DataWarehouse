@@ -147,7 +147,7 @@ def draw_walk_page(name: str) -> None:
         # grow: the height the status bar leaves. auto-rows-[1fr]: rows of one height, never under what a card holds
         with ui.grid().classes("w-full grow auto-rows-[1fr] grid-cols-1 sm:grid-cols-2 gap-4"):
             for entry in walk.get_entries(walk.open_room):
-                position = entry.get_absolute_position()
+                position = entry.get_key()
                 card = JournalEntryCard(
                     entry,
                     is_selected=position == walk.selected,
