@@ -25,27 +25,30 @@ GREYED_OUT = "opacity-30"
 class JournalEntryCard(ui.card):
     """A journal entry as a card, drawn again by the page whenever the walk's selection or list changes.
 
-    It stores nothing: it shows the entry, and what is typed goes straight into it. Every card has the same parts
-    in the same place: the live values, the ml, the remarks and the buttons. Only what is in them differs, by the
-    status of the entry, derived and never stored:
+    It stores nothing: it shows the entry, and what is typed goes straight into it, then to on_change, the entry
+    whole, at each change. Every card has the same parts in the same place: the live values, the ml, the remarks and
+    the buttons. Only what is in them differs, by the status of the entry, derived and never stored:
     - confirmed (its reading_status not in_progress): read only, and Delete (on_delete). a skipped one greyed out
-    - selected: bound to the entry, so the live values and the typing show by themselves, the live values
-      blinking. Confirm (on_confirm), enabled while is_confirm_allowed says so, and Skip (on_skip). every key
-      in the ml is passed on (on_key, the name the browser gives it)
-    - unconfirmed: bound to the entry too, no live values: the walk clears them when it is deselected. Confirm and
-      Skip disabled. a tap anywhere on it selects it (on_select)
+    - selected: its ml and remarks bound to the entry, its live values to the walk's (live_values), so the pen and
+      the typing show by themselves, the live values blinking. Confirm (on_confirm), enabled while
+      is_confirm_allowed says so, and Skip (on_skip). every key in the ml is passed on (on_key, the name the
+      browser gives it)
+    - unconfirmed: its ml and remarks bound to the entry too, its live values the entry's, as the csv has them.
+      Confirm and Skip disabled. a tap anywhere on it selects it (on_select)
     """
 
     def __init__(
         self,
         entry: JournalEntry,
         is_selected: bool,
+        live_values: dict[str, str],
         is_confirm_allowed: Callable[[], bool],
         on_select: Callable[[], Any],
         on_confirm: Callable[[], Any],
         on_skip: Callable[[], Any],
         on_delete: Callable[[], Any],
         on_key: Callable[[str], Any],
+        on_change: Callable[[JournalEntry], Any],
     ) -> None:
         super().__init__()
         self._is_confirm_allowed = is_confirm_allowed
@@ -59,10 +62,12 @@ class JournalEntryCard(ui.card):
             if not entry.is_in_progress():
                 self._show_confirmed(entry, on_delete)
             elif is_selected:
-                self._bind_entry(entry)
+                self._bind_entry(entry, on_change)
+                self._bind_live_values(live_values)
                 self._enable_selected(on_confirm, on_skip, on_key)
             else:
-                self._bind_entry(entry)
+                self._bind_entry(entry, on_change)
+                self._show_live_values(entry)
                 self._enable_unconfirmed(on_select)
 
     @property
@@ -103,8 +108,7 @@ class JournalEntryCard(ui.card):
     def _show_confirmed(self, entry: JournalEntry, on_delete: Callable[[], Any]) -> None:
         """Its values, read only, and Delete."""
         self.classes(CONFIRMED_LOOK)
-        for metric, value in self._values.items():
-            value.set_text(_format_shown_value(getattr(entry, metric)))
+        self._show_live_values(entry)
         # no mask: the ml as the csv has it, such as 2x set by the review, not cut to its digits
         self._ml.props(remove="mask")
         self._ml.value = entry.ml
@@ -115,13 +119,27 @@ class JournalEntryCard(ui.card):
         self._show_reading(entry.has_reading())
         ui.button("Delete", icon="delete", color="negative", on_click=on_delete).classes("w-full")
 
-    def _bind_entry(self, entry: JournalEntry) -> None:
-        """Bound to the unconfirmed entry, so the live values and the typing show by themselves."""
-        for metric, value in self._values.items():
-            value.bind_text_from(entry, metric, backward=_format_shown_value)
+    def _bind_entry(self, entry: JournalEntry, on_change: Callable[[JournalEntry], Any]) -> None:
+        """Its ml and remarks bound to the unconfirmed entry, and the entry to on_change at each change.
+
+        - on_value_change after bind_value: the binding sets the field first, which is no change
+        - the binding sets the entry before on_value_change is called (NiceGUI's BindableProperty)
+        """
         # a field emptied is empty text, as in the csv
         self._ml.bind_value(entry, "ml", forward=lambda text: text or "")
         self._remarks.bind_value(entry, "remarks")
+        for field in self._fields:
+            field.on_value_change(lambda: on_change(entry))
+
+    def _bind_live_values(self, live_values: dict[str, str]) -> None:
+        """Its live values bound to the walk's, the pen's for the selected entry."""
+        for metric, value in self._values.items():
+            value.bind_text_from(live_values, metric, backward=_format_shown_value)
+
+    def _show_live_values(self, entry: JournalEntry) -> None:
+        """Its live values as the entry has them."""
+        for metric, value in self._values.items():
+            value.set_text(_format_shown_value(getattr(entry, metric)))
 
     def _enable_selected(
         self, on_confirm: Callable[[], Any], on_skip: Callable[[], Any], on_key: Callable[[str], Any]

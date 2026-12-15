@@ -31,9 +31,10 @@ type AbsolutePosition = tuple[str, ...]
 class JournalEntry(WorkInProgressRow):
     """One reading at a spot of a room.
 
-    - live values (ph, ec, temperature): empty until the pen sends one, n.a for one it has not got. with its DECIMALS
-    - ml, remarks: typed by the user, empty for none. remarks is optional
-    - read from the csv as it is: an unconfirmed one too, with what the review or a Submit that failed set in it
+    - live values (ph, ec, temperature): the pen's, set at confirm (with_live_values), n.a when skipped. until then
+      the walk's (Walk.live_values), never written while it is unconfirmed
+    - ml, remarks: typed by the user, empty for none, written at each change. remarks is optional
+    - read from the csv as it is: an unconfirmed one too, with what is typed in it
     - reading_status: in_progress, until it is confirmed (measured) or skipped
     - date_time, device: stamped when it is confirmed or skipped, with its reading_status
     - confirmed: not in_progress (is_in_progress). measured or skipped
@@ -84,14 +85,9 @@ class JournalEntry(WorkInProgressRow):
         skipped.stamp(datetime.now(TIMEZONE))
         return skipped
 
-    def receive_live_value(self, metric: str, value: float | None) -> None:
-        """A live value of the pen, kept as text with its DECIMALS. None: one the pen has not got, n.a."""
-        setattr(self, metric, NOT_AVAILABLE if value is None else f"{value:.{DECIMALS[metric]}f}")
-
-    def clear_live_values(self) -> None:
-        """Every live value back to empty, as before the pen sent any."""
-        for metric in METRICS:
-            setattr(self, metric, "")
+    def with_live_values(self, live_values: dict[str, str]) -> "JournalEntry":
+        """A copy of it, with the pen's live values, by metric: what is_ready and make_confirmed judge."""
+        return replace(self, **live_values)
 
     def make_confirmed(self, device: str) -> "JournalEntry":
         """A copy of it, measured, as it is written: taken now by the device.

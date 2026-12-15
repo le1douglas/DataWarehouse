@@ -1,6 +1,7 @@
 """The walk through the rooms, such as the morning walk: no UI, so it is tested without a browser."""
 
-from journal_entries.core.journal_entry.journal_entry import AbsolutePosition, JournalEntry
+from _shared.core.work_in_progress_row import NOT_AVAILABLE
+from journal_entries.core.journal_entry.journal_entry import DECIMALS, METRICS, AbsolutePosition, JournalEntry
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from journal_entries.settings import WalkSettings, get_always_allow_review
 
@@ -19,11 +20,10 @@ class Walk:
     """The journal entries of the walk, the open room, the selected entry, and every read and write of the csv.
 
     - entries: one per absolute position, in walk order: rooms in their order, in each every spot of a bench, then
-      the next bench (WalkSettings). the csv is the only record of a confirmed one: read again each time, never kept.
-      each confirm, skip and delete writes its own row
-    - what it keeps is the page's, lost with it: the unconfirmed entries the page has shown (_unconfirmed), with the
-      ml and remarks typed in them, in any room, and the pen's live values of the selected one. no copy of the csv:
-      an unconfirmed entry is read from its row as it is, the first time
+      the next bench (WalkSettings). the csv is their only record: read again each time, never kept. what is typed in
+      one is written at each change (write), each confirm, skip and delete writes its own row
+    - what it keeps is the page's, lost with it: the open room, the selection, and the pen's live values of the
+      selected entry (live_values), never written until it is confirmed
     - a room is the entries with its name: there is no room object
     - open_room: the name of the room shown and worked on, set only by go_to_room
     - selected: the absolute position of the entry being measured, or None. set only by select: an unconfirmed
@@ -34,33 +34,32 @@ class Walk:
     def __init__(self, settings: WalkSettings, journal: JournalEntryCsv) -> None:
         self.rooms = settings.rooms
         self.journal = journal
-        # by absolute position: made from its row the first time it is read, dropped once it is confirmed
-        self._unconfirmed: dict[AbsolutePosition, JournalEntry] = {}
+        # by metric, as text with its DECIMALS: empty until the pen sends one, n.a for one it has not got. one dict for
+        # the page, changed in place: the selected card shows it (bind_text_from)
+        self.live_values = dict.fromkeys(METRICS, "")
         self.open_room = ""
         self.selected: AbsolutePosition | None = None
         # the first room of the list, for now
         self.go_to_room(self.rooms[0])
 
     def get_entries(self, room: str) -> list[JournalEntry]:
-        """The entries of the room, in walk order, the csv read again: a confirmed one the csv's, an unconfirmed one
-        the page's, with what is typed in it."""
-        return [entry for entry in self._read_entries().values() if entry.room == room]
+        """The entries of the room, in walk order, the csv read again."""
+        return [entry for entry in self.journal.read_rows() if entry.room == room]
 
     def get_selected_entry(self) -> JournalEntry | None:
-        """The selected entry, unconfirmed: the page's, so the csv is not read for each live value."""
-        return None if self.selected is None else self._unconfirmed.get(self.selected)
+        """The selected entry, unconfirmed, the csv read again."""
+        return None if self.selected is None else self.journal.read_row(self.selected)
 
     def select(self, position: AbsolutePosition | None) -> None:
         """Selects the entry at the position, or none. The only place the selection is set.
 
         - an entry must be unconfirmed and of the open room: a confirmed one is only deleted
-        - the entry deselected, when unconfirmed, loses its live values: only the selected entry holds the pen's
+        - another entry selected: the live values empty, so none read at the spot before is confirmed at this one
         """
-        if position is not None and not self._is_selectable(self._read_entries()[position]):
+        if position is not None and not self._is_selectable(self.journal.read_row(position)):
             raise ValueError(f"{position} is confirmed or not in room {self.open_room}")
-        deselected = self.get_selected_entry()
-        if position != self.selected and deselected is not None:
-            deselected.clear_live_values()
+        if position != self.selected:
+            self.live_values.update(dict.fromkeys(METRICS, ""))
         self.selected = position
 
     def move(self, direction: str) -> bool:
@@ -97,7 +96,7 @@ class Walk:
         return True
 
     def is_complete(self) -> bool:
-        """Every entry of every room is confirmed: no row of the csv in_progress. What is typed is not."""
+        """Every entry of every room is confirmed: no row of the csv in_progress."""
         return self.journal.is_complete()
 
     def is_review_allowed(self) -> bool:
@@ -108,22 +107,29 @@ class Walk:
         return self.rooms.index(self.open_room)
 
     def receive_live_value(self, metric: str, value: float | None) -> None:
-        """A live value of the pen, for the selected entry. Dropped when none is selected."""
-        entry = self.get_selected_entry()
-        if entry is not None:
-            entry.receive_live_value(metric, value)
+        """A live value of the pen, for the selected entry, as text with its DECIMALS. None: one the pen has not got,
+        n.a. Dropped when none is selected."""
+        if self.selected is not None:
+            self.live_values[metric] = NOT_AVAILABLE if value is None else f"{value:.{DECIMALS[metric]}f}"
+
+    def write(self, entry: JournalEntry) -> None:
+        """Writes the entry to its row of the csv, as it is, every field: what is typed in it, at each change."""
+        self.journal.write_row(entry)
 
     def is_confirm_allowed(self) -> bool:
-        """The selected entry is ready."""
+        """The selected entry is ready, with the live values: the csv read again."""
         entry = self.get_selected_entry()
-        return entry is not None and entry.is_ready()
+        return entry is not None and entry.with_live_values(self.live_values).is_ready()
 
     def confirm(self, device: str) -> None:
-        """Confirms the selected entry as taken by the device, then selects the next."""
+        """Confirms the selected entry as taken by the device, with the live values, then selects the next."""
         entry = self.get_selected_entry()
-        if entry is None or not entry.is_ready():
+        if entry is None:
+            raise ValueError("no entry is selected")
+        taken = entry.with_live_values(self.live_values)
+        if not taken.is_ready():
             raise ValueError("the selected entry is not ready to be confirmed")
-        self._write(entry.make_confirmed(device))
+        self.write(taken.make_confirmed(device))
         self._select_next()
 
     def skip(self) -> None:
@@ -131,42 +137,19 @@ class Walk:
         entry = self.get_selected_entry()
         if entry is None:
             raise ValueError("no entry is selected")
-        self._write(entry.make_skipped())
+        self.write(entry.make_skipped())
         self._select_next()
 
     def delete(self, position: AbsolutePosition) -> None:
         """Empties the confirmed entry at the position, of the open room, and selects it."""
-        entry = self._read_entries()[position]
-        if entry.is_in_progress():
+        if self.journal.read_row(position).is_in_progress():
             raise ValueError(f"{position} is not confirmed")
         self.journal.reset_row(position)
-        self._unconfirmed.pop(position, None)
         self.select(position)
 
     def read_csv_text(self) -> str:
         """The csv as it is on disk, every room."""
         return self.journal.read_text()
-
-    def _read_entries(self) -> dict[AbsolutePosition, JournalEntry]:
-        """Every entry of the walk, by absolute position, in walk order, the csv read again.
-
-        - confirmed: the csv's. a kept unconfirmed one of its position, confirmed since, such as in another tab, is
-          dropped: the csv wins
-        - unconfirmed: the page's, made from its row the first time it is read
-        """
-        entries = {entry.get_key(): entry for entry in self.journal.read_rows()}
-        for position, entry in entries.items():
-            if not entry.is_in_progress():
-                self._unconfirmed.pop(position, None)
-            else:
-                entries[position] = self._unconfirmed.setdefault(position, entry)
-        return entries
-
-    def _write(self, entry: JournalEntry) -> None:
-        """Writes the confirmed entry to its row of the csv, then drops the page's unconfirmed entry of its position:
-        the csv's from now on. A write that fails keeps it, with what is typed."""
-        self.journal.write_row(entry)
-        self._unconfirmed.pop(entry.get_key(), None)
 
     def _select_next(self) -> None:
         """The next unconfirmed entry of the open room after the one just confirmed, round the room as the right

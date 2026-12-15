@@ -151,12 +151,14 @@ def draw_walk_page(name: str) -> None:
                 card = JournalEntryCard(
                     entry,
                     is_selected=position == walk.selected,
+                    live_values=walk.live_values,
                     is_confirm_allowed=walk.is_confirm_allowed,
                     on_select=lambda position=position: select(position),
                     on_confirm=confirm,
                     on_skip=skip,
                     on_delete=lambda position=position: ask_delete(position),
                     on_key=press,
+                    on_change=walk.write,
                 )
                 # selected by a key, a confirm or a delete, it may be out of view, such as on the mother walk
                 if position == walk.selected:
