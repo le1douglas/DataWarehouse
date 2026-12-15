@@ -251,12 +251,12 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 
 - the web app's own folder, `<dataset>/`, named after its dataset: a new web app is a new folder with its `web_app.py`, which the server finds (`_shared/main.py`).
 - the module that writes the file names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_csv.py`), and the web app lists it in `DATASETS` (`<web app>/web_app.py`) from the start: the server reads its bronze columns as it starts, through the DAG `get_bronze_columns` (`_shared/core/warehouse/bronze_columns.py`), and stops when there are none. The file is written in bronze's order.
-- two files: the draft, in the work-in-progress volume, written on every edit; and the submitted file, in the user files, written by Submit, which the load reads.
+- two files: the draft's working file, in the work-in-progress volume, written on every edit; and the submitted file, in the user files, written by Submit, which the load reads. Submit deletes the working file once it is copied, so no edit reaches the load; a missing working file is made again from today's submitted file when there is one, else new (`WorkInProgressCsv._create`).
 - the file goes to the dataset's user files folder, `USER_FILES_MOUNT / "<dataset>"` (`<web app>/settings.py`), made when missing: the webapps container mounts the whole user files folder (`docker/compose.yaml`, the `webapps` service's `volumes`), so nothing there changes.
 - the load is started through Airflow's API (`_shared/core/warehouse/load_dataset.py`), and the failures it reports shown row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).
 - what the app reuses:
   - `Submission` (`_shared/core/warehouse/submission.py`): the draft copied to its file, the file's load, its steps, one load per draft at a time, found again by a page opened while it runs.
-  - the submitted file's name and the start-over of a draft submitted on an earlier day (`_shared/core/warehouse/submitted_files.py`), and who hears a load: the dataset's hooks and the open pages (`_shared/core/warehouse/load_events.py`).
+  - the submitted file's folder and name (`get_submitted_files_folder`, `get_submitted_file_name` in `_shared/settings.py`), and who hears a load: the dataset's hooks and the open pages (`_shared/core/warehouse/load_events.py`).
   - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`.
 - what the app writes itself (GroSens' in `grosens_readings/`):
   - its csv module, `core/<dataset>_csv.py`: `DATASET`, the columns read from bronze, the rows, the rule of a typed value.

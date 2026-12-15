@@ -137,16 +137,18 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 ### The day's draft
 
-- One file, `WORK_IN_PROGRESS_MOUNT/grosens_readings/grosens.csv`, as each walk's (`journal_entries/<walk>.csv`), the shared `WorkInProgressCsv` (`_shared/core/work_in_progress_csv.py`): it outlives a refresh, another tab and a restart. Made with its 40 rows, `in_progress`, their values empty, when missing.
-- A new day starts empty: as the page opens, a draft identical to its latest submitted file, when that file is of an earlier day (its name gives the day), is removed and made again (`start_over_if_submitted_earlier`, shared by every web app, `_shared/core/warehouse/submitted_files.py`). Submitted and left as it was, published or refused: it starts over the next day. Changed after its Submit, or never submitted: kept, and its next Submit is that day's file. A file is always one day, as Submit gives every row its moment.
+- One working file, `WORK_IN_PROGRESS_MOUNT/grosens_readings/grosens.csv`, as each walk's (`journal_entries/<walk>.csv`), the shared `WorkInProgressCsv` (`_shared/core/work_in_progress_csv.py`): it outlives a refresh, another tab and a restart.
+- Submit deletes it once copied to the user files. Made again when missing, by the page or an edit: from today's submitted file when there is one (the page gives today), its rows as Submit made them ready; else its 40 rows, `in_progress`, their values empty.
+- A new day starts empty: the next day there is no file of the day, so new rows. Nothing compared.
+- Never submitted, such as left past midnight, or changed after its Submit: the working file is there, so kept, and its next Submit is that day's file. A file is always one day, as Submit gives every row its moment.
 - Its format is the submitted file's (bronze's columns), `reading_status` and `date_time` set as above. A line of the grid is a row, found by its room and room side.
-- Kept after a published load: the grid shows the whole day, what was submitted and what is typed since.
+- After a load, published or refused: the grid shows the whole day, made again from the day's file, and what is typed since.
 
 ### Submit
 
 - Takes the moment once, which names the file and is every row's `date_time`.
 - Makes the draft ready (`prepare_for_submit(moment)`, built 2026-12-10): every row `measured` or `skipped` from its values, `date_time` the moment on every row, every value left empty `n.a`.
-- Copies the day's draft as it is, every row, to `USER_FILES_MOUNT/grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file: the shared rule, `<yyyy-mm-dd>-<draft name>.csv` (`get_file_name`).
+- Copies the day's draft as it is, every row, to `USER_FILES_MOUNT/grosens_readings/<yyyy-mm-dd>-grosens.csv`, overwriting the day's file: the shared rule, `<yyyy-mm-dd>-<draft name>.csv` (`get_submitted_file_name`). Then deletes the working file: the load reads the copy alone.
 - What Submit does is the shared `SubmitFlow` (`_shared/ui/submit_flow.py`), the same for every web app: the file of the day there, it asks first (Replace or Cancel); then the draft made ready, the file written and the load started at once, unless a load of the draft runs, which it then follows.
 - Then the load through Airflow, in the load dialog of every open page of the draft, one at a time for the draft, followed by a page opened while it runs.
 - Published: the dialog says so, with the rows replaced, and Done closes it. The grid's highlights cleared, the grid as it is.
@@ -156,7 +158,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 
 - `grosens_readings/core/`: the day's csv, `grosens_readings_csv.py` (`DATASET`, the columns, the rows), and its submission is the shared `Submission`, which copies the draft. No UI, so tested without a browser.
 - `grosens_readings/pages/home/`: the page, `home_page.py`, and its grid, `ui/readings_grid.py`: the shared `WorkInProgressGrid` (`_shared/ui/`) with what a cell takes, `read_cell_input`: a number, its `,` made `.`.
-- Shared with journal entries: in `_shared/core/warehouse/`, `submission.py` (the submission and its load), `load_events.py` (its load's events) and `submitted_files.py` (the file's name, the start-over check), and in `_shared/ui/` the submit flow with its load dialog and report box, and the failure tooltip. The page hears its draft's loads (`hear_loads`) to highlight its grid. No dataset hooks for now.
+- Shared with journal entries: in `_shared/core/warehouse/`, `submission.py` (the submission and its load), `load_events.py` (its load's events), the file's folder and name in `_shared/settings.py`, and in `_shared/ui/` the submit flow with its load dialog and report box, and the failure tooltip. The page hears its draft's loads (`hear_loads`) to highlight its grid. No dataset hooks for now.
 - The csv's columns are bronze's: `get_csv_columns()` reads `bronze_columns.get(DATASET)`, and `DATASETS = (DATASET,)` in `web_app.py`, so the server reads them as it starts and stops when there are none.
 
 ## The output
@@ -221,6 +223,7 @@ Newest last. By the user unless said otherwise.
   - 2026-12-10, not built yet: `date_time` a value of the row, set in the draft on each value typed and when Submit skips the row, no longer stamped at Submit on every row of the submitted file. Rejected: every row stamped when the draft is made, unneeded once untyped rows are skipped at Submit
   - 2026-12-10, not built yet, replaces the two above for when: `reading_status` and `date_time` set by Submit, as it makes the draft ready, not on each value typed. Every row `in_progress` until Submit; then `measured` with a value, `skipped` without, worked out again at each Submit; `date_time` the Submit's moment on every row, which gives a submitted draft its day (`start_over_if_earlier`). A draft never submitted carries over to the next day, and a Submit after midnight is the new day's: the user's to check. Rejected: the status and `date_time` on each value typed (a hook on every value set, `_complete_row`, for a status nothing reads before Submit); the draft's day from the file's last write time (not needed)
   - 2026-12-15: the shared Submit (`.scratch/webapps-shared-code/03_submit_flow.md`): the question before a file of the day is overwritten, as every web app asks; the start-over rule above, in place of `start_over_if_earlier` (a row of an earlier day); the load followed in every open page of the draft
+  - 2026-12-15: the working file flushed at Submit (`.scratch/webapps-shared-code/03b_flush_at_submit.md`), in place of the start-over rule above: deleted once copied to the user files, made again from today's file when missing, else new. The load reads the copy alone, whatever is edited meanwhile. Rejected: the draft as the submitted file (an edit would reach a queued load), a copy by the loader (too late), a draft per day (the folder grows)
   - 2026-12-15: the draft named `grosens` (`grosens.csv`), its file `<yyyy-mm-dd>-grosens.csv`: one name rule for every web app's submitted file, `<yyyy-mm-dd>-<draft name>.csv` (`.scratch/webapps-shared-code/03_submit_flow.md`). Before, `draft.csv` and `<yyyy-mm-dd>.csv`
   - 2026-12-10: one draft file, `grosens_readings/draft.csv` (now `grosens.csv`), not one per day: kept after a publish, so the day is submitted again whole; removed as the page opens when a row of it is of an earlier day. Rejected: removed after a publish, as a walk's (an empty grid after a publish, and a second Submit the same day would replace the day's readings with 40 skipped rows, GroSens not asking before it overwrites)
   - 2026-12-10: gold keeps every row, skipped included, with `reading_status`, as journal entries': a side skipped on purpose stays in gold. Rejected: measured rows only, without `reading_status` (rows with at least one value, as before)

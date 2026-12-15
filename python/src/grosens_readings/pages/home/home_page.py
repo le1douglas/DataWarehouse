@@ -8,7 +8,6 @@ from nicegui import ui
 from _shared.core.warehouse.load_events import LoadListener
 from _shared.core.warehouse.load_outcome import LoadOutcome
 from _shared.core.warehouse.submission import Submission
-from _shared.core.warehouse.submitted_files import start_over_if_submitted_earlier
 from _shared.settings import TIMEZONE
 from _shared.ui.status_bar import StatusBar
 from _shared.ui.submit_flow import SubmitFlow, hear_loads
@@ -25,9 +24,8 @@ def draw_home_page() -> None:
     What Submit does and how a load is shown is the shared SubmitFlow's (_shared/ui/submit_flow.py), in every open
     page of the draft. The page places the button and highlights its grid."""
     today = datetime.now(TIMEZONE).date()
-    draft = GrosensReadingsCsv()
-    # a draft submitted as it is on an earlier day removed: a new day starts empty
-    start_over_if_submitted_earlier(draft, today)
+    # today's: made again from today's copy after a Submit, new the next day
+    draft = GrosensReadingsCsv(today)
 
     def show_row_failures(_: Submission, outcome: LoadOutcome) -> None:
         """A load not published: its failures of the rows on the grid's cells. No report: the grid as it was."""

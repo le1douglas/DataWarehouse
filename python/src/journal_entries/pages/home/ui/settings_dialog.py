@@ -1,10 +1,11 @@
 """The settings dialog of the home page: every setting of settings.py, the app's and the timezone of _shared, read
 only, and the pen and always allow review."""
 
+from datetime import datetime
+
 from nicegui import events, ui
 
-from _shared.core.warehouse.submitted_files import get_file_name, get_submit_dir
-from _shared.settings import TIMEZONE
+from _shared.settings import TIMEZONE, get_submitted_file_name, get_submitted_files_folder
 from journal_entries import settings
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 
@@ -33,7 +34,7 @@ class SettingsDialog(ui.dialog):
 def _show_shared_settings() -> None:
     """The timezone, the folders of the submission, in both formats, the pen and always allow review."""
     ui.input("Timezone", value=TIMEZONE.key).props("readonly").classes("w-full")
-    submit_dir = get_submit_dir(JournalEntryCsv.DATASET)
+    submit_dir = get_submitted_files_folder(JournalEntryCsv.DATASET)
     ui.input("Submission folder", value=str(submit_dir)).props("readonly").classes("w-full")
     # temporary: the same submission in the old format, as long as a published load writes it
     ui.input("Old submission folder", value=str(settings.OLD_SUBMIT_DIR)).props("readonly").classes("w-full")
@@ -55,5 +56,6 @@ def _show_walk_settings(name: str, walk_settings: settings.WalkSettings) -> None
     ui.textarea("Rooms", value=", ".join(walk_settings.rooms)).props("readonly autogrow").classes("w-full")
     ui.input("Benches", value=", ".join(walk_settings.benches)).props("readonly").classes("w-full")
     ui.textarea("Spots", value=", ".join(walk_settings.spots)).props("readonly autogrow").classes("w-full")
-    ui.input("Csv", value=str(JournalEntryCsv(name).path)).props("readonly").classes("w-full")
-    ui.input("Submission name", value=get_file_name(name, "<yyyy-mm-dd>")).props("readonly").classes("w-full")
+    draft = JournalEntryCsv(name, datetime.now(TIMEZONE).date())
+    ui.input("Csv", value=str(draft.path)).props("readonly").classes("w-full")
+    ui.input("Submission name", value=get_submitted_file_name(name, "<yyyy-mm-dd>")).props("readonly").classes("w-full")

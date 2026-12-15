@@ -68,11 +68,11 @@ The NiceGUI web apps in `python/src`, the data collection programs, one server f
 python/src/
     _shared/              what more than one web app uses
         main.py           the server: imports every web app, reads their datasets' bronze columns, ui.run
-        settings.py       what every web app shares: TIMEZONE, VERSION, USER_FILES_MOUNT, AIRFLOW_API_URL
+        settings.py       what every web app shares: TIMEZONE, VERSION, USER_FILES_MOUNT, AIRFLOW_API_URL, and a
+                          submitted file's folder and name
         core/             the shared behaviour: the web apps found by their folders (web_apps.py), the warehouse
-                          through Airflow's API (warehouse/), a draft's submission included: its file's name and
-                          the start-over (submitted_files.py), its load (submission.py), who hears the load
-                          (load_events.py)
+                          through Airflow's API (warehouse/), a draft's submission included: its load
+                          (submission.py), who hears the load (load_events.py)
         pages/home/       the page at /: every web app, a link to /<web app>
         ui/               the shared elements: status bar, confirm dialog, the submit flow (submit_flow.py) with
                           the load dialog and load report box, and the failure tooltip of a submission

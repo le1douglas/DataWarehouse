@@ -4,27 +4,34 @@ written back to its row by its key.
 
 Here the file's format and mechanics, the same for every dataset: the columns, its rows as objects (WorkInProgressRow,
 work_in_progress_row.py), reading and writing, a row set by its key, the rows it is made with, the draft made ready for
-Submit. What a dataset fills its rows with is its subclasses': its row class and its csv class.
+Submit, and its submitted file of a day (the folder and the name are the shared settings'). What a dataset fills its
+rows with is its subclasses': its row class and its csv class.
 """
 
 import csv
 import os
+import shutil
 from abc import ABC, abstractmethod
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from _shared.core.warehouse import bronze_columns
 from _shared.core.work_in_progress_row import NOT_AVAILABLE, WorkInProgressRow
+from _shared.settings import get_submitted_file_name, get_submitted_files_folder
 
 
 class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
-    """The draft of the name, <WORK_IN_PROGRESS_MOUNT>/<dataset>/<name>.csv, such as grosens_readings/grosens.csv,
-    each row a ROW.
+    """The draft of the name, its working file <WORK_IN_PROGRESS_MOUNT>/<dataset>/<name>.csv, such as
+    grosens_readings/grosens.csv, each row a ROW.
 
     - in the work-in-progress volume: it outlives a refresh and the container, and dev and prod each have their own
-    - made when missing with one row per key of the unit (get_keys), in their order: its key, in_progress, every other
-      value empty (ROW.initial)
+    - deleted by Submit once copied to the user files, its submitted file of the day (get_submitted_file_path,
+      submission.py): the load reads the copy, never the working file
+    - made when missing (_create), by a read or a write: from today's copy in the user files when there is one, else
+      with one row per key of the unit (get_keys), in their order: its key, in_progress, every other value empty
+      (ROW.initial)
+    - today: given by the page as it makes the draft, which reads no clock
     - only the web app works on it, one visitor at a time, so nothing guards against another program or writer. a few
       rows on a local disk, so it is read and written in the event loop
     - each subclass sets DATASET and ROW, and gives the keys of its unit (get_keys): one without them cannot be made
@@ -37,8 +44,9 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
     # the class of its rows
     ROW: type[Row]
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, today: date) -> None:
         self.name = name
+        self._today = today
         self.path = Path(os.environ["WORK_IN_PROGRESS_MOUNT"]) / self.DATASET / f"{name}.csv"
 
     @classmethod
@@ -46,6 +54,11 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
         """The columns of the csv, in its order: those of dw_bronze.brnz_<dataset>, read when the app started
         (bronze_columns)."""
         return bronze_columns.get(cls.DATASET)
+
+    def get_submitted_file_path(self, day: date) -> Path:
+        """The draft's submitted file of the day, its folder and name the shared settings' (get_submitted_files_folder,
+        get_submitted_file_name): written by its Submit that day, read to make the working file again (_create)."""
+        return get_submitted_files_folder(self.DATASET) / get_submitted_file_name(self.name, f"{day:%Y-%m-%d}")
 
     @abstractmethod
     def get_keys(self) -> list[tuple[str, ...]]:
@@ -108,7 +121,7 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
         self._write_rows(rows)
 
     def delete(self) -> None:
-        """Removes the file: the next read makes it again, new."""
+        """Removes the working file: the next read or write makes it again (_create)."""
         self.path.unlink(missing_ok=True)
 
     def _prepare_for_submit_custom_rules(self, rows: list[Row], now: datetime) -> None:
@@ -134,6 +147,16 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
             writer.writerows(asdict(row) for row in rows)
 
     def _create(self) -> None:
-        if not self.path.exists():
-            self.path.parent.mkdir(parents=True, exist_ok=True)
+        """Makes the working file when missing:
+        - today's copy in the user files there, such as after a Submit: copied as it is, the rows as Submit made them
+          ready
+        - otherwise, such as the next day: one row per key of the unit, new
+        """
+        if self.path.exists():
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        todays_copy = self.get_submitted_file_path(self._today)
+        if todays_copy.exists():
+            shutil.copyfile(todays_copy, self.path)
+        else:
             self._write_rows([self.ROW.initial(key) for key in self.get_keys()])

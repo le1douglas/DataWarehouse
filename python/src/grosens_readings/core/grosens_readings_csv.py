@@ -6,7 +6,7 @@ made ready for Submit. A row is a GrosensReading (grosens_reading.py). The file'
 and mechanics are the shared WorkInProgressCsv's.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
 from _shared.core.work_in_progress_row import MEASURED, SKIPPED
@@ -26,9 +26,9 @@ class GrosensReadingsCsv(WorkInProgressCsv[GrosensReading]):
     """The draft of the day, grosens_readings/grosens.csv: 2 rows per flowering room, left then right, in
     FLOWERING_ROOMS' order.
 
-    - one file, the draft worked on: kept after a Submit, so the day can be submitted again whole. it starts over the
-      next day once submitted as it is (the shared start_over_if_submitted_earlier), so a new day starts empty
-    - made with every row in_progress, its values and date_time empty, when missing
+    - one working file, the draft worked on: deleted by Submit, made again from the day's copy, so the day can be
+      submitted again whole. the next day, with no copy of the day, it starts empty
+    - made new with every row in_progress, its values and date_time empty
     - a row in_progress until Submit, whatever is typed: Submit makes the draft ready (prepare_for_submit), every row
       measured or skipped, date_time the Submit's moment, every value left empty n.a. again at each Submit
     - Submit copies it as it is: every value is set here, none on the way
@@ -38,8 +38,8 @@ class GrosensReadingsCsv(WorkInProgressCsv[GrosensReading]):
     DATASET = "grosens_readings"
     ROW = GrosensReading
 
-    def __init__(self) -> None:
-        super().__init__(DRAFT_NAME)
+    def __init__(self, today: date) -> None:
+        super().__init__(DRAFT_NAME, today)
 
     def get_keys(self) -> list[RoomSide]:
         """Every flowering room side, in the csv's order: each room of FLOWERING_ROOMS, left then right."""

@@ -23,7 +23,6 @@ from nicegui import events, ui
 
 from _shared.core.warehouse.load_events import LoadListener
 from _shared.core.warehouse.submission import get_running_submission
-from _shared.core.warehouse.submitted_files import start_over_if_submitted_earlier
 from _shared.settings import TIMEZONE
 from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.status_bar import StatusBar
@@ -51,9 +50,8 @@ def draw_walk_page(name: str) -> None:
     if name not in WALKS:
         ui.navigate.to("/journal_entries")
         return
-    draft = JournalEntryCsv(name)
-    # a walk submitted as it is on an earlier day removed: a new day's walk starts empty
-    start_over_if_submitted_earlier(draft, datetime.now(TIMEZONE).date())
+    # today's: made again from today's copy after a Submit, new the next day
+    draft = JournalEntryCsv(name, datetime.now(TIMEZONE).date())
     # its review page shows the load until it ends: the draft is not changed while it is loaded
     if get_running_submission(draft) is not None:
         ui.navigate.to(f"/journal_entries/{name}/review")

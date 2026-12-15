@@ -5,6 +5,8 @@ What the dataset fills its rows with is here: the walk's absolute positions. A r
 (journal_entry.py), written as it is. The file's format and mechanics are the shared WorkInProgressCsv's.
 """
 
+from datetime import date
+
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
 from journal_entries.core.journal_entry.journal_entry import AbsolutePosition, JournalEntry
 from journal_entries.settings import WALKS
@@ -14,9 +16,9 @@ class JournalEntryCsv(WorkInProgressCsv[JournalEntry]):
     """The csv of the walk of the name in WALKS, journal_entries/<walk>.csv: one row per absolute position of the
     walk, in walk order.
 
-    - one csv per walk, a day's: each walk is done once a day. kept once submitted: opened again the same day, the walk
-      shows what was submitted, and a Submit again is a correction. it starts over the next day once submitted as it
-      is (the shared start_over_if_submitted_earlier): every row in_progress, its values empty
+    - one csv per walk, a day's: each walk is done once a day. deleted by Submit, made again from the day's copy:
+      opened again the same day, the walk shows what was submitted, and a Submit again is a correction. the next day,
+      with no copy of the day, it starts new: every row in_progress, its values empty
     - a row in_progress holds what is typed in its card, written at each change, and what the review or a Submit
       that failed set in it
     - the walk page writes one row at a time, by its key (write_row, reset_row). the review page sets values in place
@@ -26,8 +28,8 @@ class JournalEntryCsv(WorkInProgressCsv[JournalEntry]):
     DATASET = "journal_entries"
     ROW = JournalEntry
 
-    def __init__(self, walk_name: str) -> None:
-        super().__init__(walk_name)
+    def __init__(self, walk_name: str, today: date) -> None:
+        super().__init__(walk_name, today)
         self._walk = WALKS[walk_name]
 
     def get_keys(self) -> list[AbsolutePosition]:

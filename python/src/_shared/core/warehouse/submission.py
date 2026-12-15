@@ -1,7 +1,8 @@
-"""One submission of a draft: its file written to its dataset's folder of the user files (submitted_files.py), then
-its load, a run of load_dataset. What every web app's Submit shares, nothing of how it is shown.
+"""One submission of a draft: its file written to its dataset's folder of the user files (the draft's
+get_submitted_file_path), then its load, a run of load_dataset. What every web app's Submit shares, nothing of how
+it is shown.
 
-- only once the file is written, the submission is loaded
+- only once the file is written, the submission is loaded: the file, never the working file, which is deleted
 - the load's events announced to whoever hears them (load_events.py)
 - anything but published: the file stays, to be fixed and submitted again
 - the load is the server's, not the page's: one per key at a time, whether or not a page waits for it, found by a
@@ -20,7 +21,6 @@ from _shared.core.warehouse import load_dataset
 from _shared.core.warehouse.load_events import announce, get_load_key
 from _shared.core.warehouse.load_outcome import LoadOutcome, read_load_outcome
 from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS, LoadStep
-from _shared.core.warehouse.submitted_files import get_file_name, get_submit_dir
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
 
 logger = logging.getLogger(__name__)
@@ -31,13 +31,14 @@ class Submission:
 
     - key: the draft's, what runs one load at a time, unique across the web apps: <dataset>/<name>, such as
       journal_entries/morning or grosens_readings/grosens
-    - target: the file, get_submit_dir/get_file_name, named by the moment's day, written before start_load (write)
+    - target: the draft's submitted file of the moment's day (get_submitted_file_path), written before start_load
+      (write): the load reads it alone, so no edit of the draft reaches it
     """
 
     def __init__(self, draft: WorkInProgressCsv, moment: datetime) -> None:
         self.key = get_load_key(draft)
         self.dataset = draft.DATASET
-        self.target = get_submit_dir(self.dataset) / get_file_name(draft.name, f"{moment:%Y-%m-%d}")
+        self.target = draft.get_submitted_file_path(moment.date())
         self._draft = draft
         # the load's task, kept from garbage collection while it runs: how it ends is heard, never awaited
         self._load_task: asyncio.Task[LoadOutcome] | None = None
@@ -54,13 +55,15 @@ class Submission:
         return self._steps
 
     def write(self) -> None:
-        """Copies the draft to target as it is, overwriting a file there, before start_load: nothing added on the way.
-        Makes the folder of target when missing.
+        """Copies the draft's working file to target as it is, overwriting a file there, then deletes the working
+        file, before start_load: nothing added on the way. Makes the folder of target when missing.
 
-        - OSError: the file could not be written
+        - the working file made again from target at its next read or write (WorkInProgressCsv._create)
+        - OSError: the file could not be written, or the working file deleted
         """
         self.target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(self._draft.path, self.target)
+        self._draft.delete()
 
     def is_overwriting(self) -> bool:
         """Whether the file is already there, which writing it overwrites."""
