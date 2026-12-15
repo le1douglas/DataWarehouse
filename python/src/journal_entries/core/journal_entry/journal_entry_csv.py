@@ -7,6 +7,7 @@ What the dataset fills its rows with is here: the walk's absolute positions. A r
 
 from datetime import date
 
+from _shared.core.warehouse.rooms import get_room_names
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
 from journal_entries.core.journal_entry.journal_entry import AbsolutePosition, JournalEntry
 from journal_entries.settings import WALKS
@@ -33,7 +34,8 @@ class JournalEntryCsv(WorkInProgressCsv[JournalEntry]):
         self._walk = WALKS[walk_name]
 
     def get_keys(self) -> list[AbsolutePosition]:
-        """Every absolute position of the walk, in walk order: rooms in their order, in each every spot of a bench,
-        then the next bench."""
+        """Every absolute position of the walk, in walk order: its rooms in walk order (get_room_names), in each
+        every spot of a bench, then the next bench."""
         walk = self._walk
-        return [(room, bench, spot) for room in walk.rooms for bench in walk.benches for spot in walk.spots]
+        rooms = get_room_names(walk.assigned_stage, walk.room_time)
+        return [(room, bench, spot) for room in rooms for bench in walk.benches for spot in walk.spots]

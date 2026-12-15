@@ -44,3 +44,15 @@ models:
               config:
                 meta:
                   description: benches_total is missing
+      # the order every room is walked in: a table keeps no order of its own, so the web apps read it here
+      # (python/src/_shared/core/warehouse/rooms.py)
+      - name: walk_order
+        data_tests:
+          - elementary.not_null_with_context:
+              config:
+                meta:
+                  description: walk_order is missing
+          - elementary.expect_column_values_to_be_unique_with_context:
+              config:
+                meta:
+                  description: walk_order must be unique

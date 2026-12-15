@@ -8,10 +8,11 @@ and mechanics are the shared WorkInProgressCsv's.
 
 from datetime import date, datetime
 
+from _shared.core.warehouse.rooms import get_room_names
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
 from _shared.core.work_in_progress_row import MEASURED, SKIPPED
 from grosens_readings.core.grosens_reading import GrosensReading
-from grosens_readings.settings import FLOWERING_ROOMS
+from grosens_readings.settings import ROOM_STAGE
 
 # the two halves of a room, each a row: left on benches 1 to 3, right on 5 to 7
 ROOM_SIDES = ("left", "right")
@@ -23,8 +24,8 @@ type RoomSide = tuple[str, str]
 
 
 class GrosensReadingsCsv(WorkInProgressCsv[GrosensReading]):
-    """The draft of the day, grosens_readings/grosens.csv: 2 rows per flowering room, left then right, in
-    FLOWERING_ROOMS' order.
+    """The draft of the day, grosens_readings/grosens.csv: 2 rows per flowering room (ROOM_STAGE), left then right,
+    in walk order.
 
     - one working file, the draft worked on: deleted by Submit, made again from the day's copy, so the day can be
       submitted again whole. the next day, with no copy of the day, it starts empty
@@ -42,8 +43,8 @@ class GrosensReadingsCsv(WorkInProgressCsv[GrosensReading]):
         super().__init__(DRAFT_NAME, today)
 
     def get_keys(self) -> list[RoomSide]:
-        """Every flowering room side, in the csv's order: each room of FLOWERING_ROOMS, left then right."""
-        return [(room, side) for room in FLOWERING_ROOMS for side in ROOM_SIDES]
+        """Every flowering room side, in the csv's order: each room of ROOM_STAGE in walk order, left then right."""
+        return [(room, side) for room in get_room_names(ROOM_STAGE) for side in ROOM_SIDES]
 
     def _prepare_for_submit_custom_rules(self, rows: list[GrosensReading], now: datetime) -> None:
         """Every row measured with a value, skipped without one (each empty or n.a), date_time the Submit's moment on

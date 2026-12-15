@@ -67,22 +67,31 @@ The NiceGUI web apps in `python/src`, the data collection programs, one server f
 ```
 python/src/
     _shared/              what more than one web app uses
-        main.py           the server: imports every web app, reads their datasets' bronze columns, ui.run
-        settings.py       what every web app shares: TIMEZONE, VERSION, USER_FILES_MOUNT, AIRFLOW_API_URL, and a
-                          submitted file's folder and name
-        core/             the shared behaviour: the web apps found by their folders (web_apps.py), the warehouse
-                          through Airflow's API (warehouse/), a draft's submission included: its file and its
-                          load started (submission.py), the load read by the page (load_dataset.py)
-        pages/home/       the page at /: every web app, a link to /<web app>
-        ui/               the shared elements: status bar, confirm dialog, the submit flow (submit_flow.py) with
-                          the load dialog and load report box, and the failure tooltip of a submission
+        main.py           the server: every web app's web_app.py imported, ui.run
+        settings.py       what every web app shares: TIMEZONE, VERSION, USER_FILES_MOUNT, WORK_IN_PROGRESS_MOUNT,
+                          AIRFLOW_API_URL, and a submitted file's folder and name
+        core/             the shared behaviour: the clock (clock.py), the web apps found by their folders and what
+                          each declares (web_apps.py, WebApp), the draft (work_in_progress_csv.py and _row.py), the
+                          warehouse through Airflow's API (warehouse/: airflow_api.py, the one client; a load, its
+                          steps, its outcome and failures; a draft's submission)
+        pages/home/       the page at /: every web app, a link to its start under its title
+        ui/               the shared elements: status bar (title, Back), page layout, confirm dialog, the grid of a
+                          draft, the submit flow with the load dialog and load report box, the failure tooltip, and
+                          the submit page that puts them together (submit_page.py)
     <web app>/            one per web app, named after it, such as journal_entries
-        web_app.py        its pages imported, the datasets it writes (DATASETS)
-        settings.py       its own settings
-        core/             its behaviour
+        web_app.py        its pages imported, WEB_APP: its title and its start
+        routes.py         every url of the app, once: the patterns of @ui.page and the functions that fill them
+        settings.py       its own settings, its TITLE included. no NiceGUI: core/ reads it
+        core/             its behaviour: its row class and csv class at least
         pages/<page>/     one folder per page: <page>_page.py, its route, and ui/, the elements only it uses
 ```
 
+- A new web app: a folder with `web_app.py` (`WEB_APP`), `routes.py`, `settings.py` (`TITLE`), a row class and a csv class in `core/`, and a page that calls `draw_submit_page` (`_shared/ui/submit_page.py`) with what differs: its title, where Back goes, what a cell takes. The grid, Submit, the load, its failures and the status bar come with it.
+- What differs per dataset is an argument of the shared code (a page's, the grid's `read_cell_input`), not a subclass that overrides a method; a dataset subclasses only the draft's row and csv.
+- The clock is read only through `_shared/core/clock.py` (`now`, `today`), urls only through the app's `routes.py`, Airflow only through `airflow_api.py`.
+- A draft's columns are its row class's fields, one per column of the bronze table, in its order: declared once in Python, checked by the load's ingest.
+- Reference data is read from the warehouse through Airflow (the DAG `get_reference_data`) the first time a page needs it, once per process, such as the rooms (`_shared/core/warehouse/rooms.py`): never a copy of a seed kept by hand. Nothing is read as the server starts.
+- The classes and modules, folder by folder: `docs/WEB_APPS_CLASS_DIAGRAM.md`. A change to them updates it.
 - Everything of one web app lives in its folder, and `_shared/` names no web app. A new web app is a new folder with its `web_app.py`, which `_shared/core/web_apps.py` finds: nothing in `_shared/` changes, and `/` lists it.
 - Every route of a web app is under `/<web app>`, its folder's name: its start at `/<web app>`, the rest below it (`/journal_entries/<walk>`). `/` is `_shared`'s.
 - A web app imports from `_shared/` and from its own folder, never from another web app.

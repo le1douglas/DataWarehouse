@@ -122,7 +122,7 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 ### One page, `/grosens_readings`
 
 - The status bar: Back to the home page at its left, `GroSens readings` and the day in its center, Submit at its right.
-- A grid (AG Grid, as the review grid of journal entries): every column of the csv, in its order, the values as the csv holds them, the headers as the csv's names, the columns sharing the width. Only `ec_min`, `ec_max`, `wc_min` and `wc_max` editable; the others greyed out. The flowering rooms in the order of `seed_rooms.csv` (the morning rooms, then the afternoon ones), each `left` then `right`.
+- A grid (AG Grid, as the review grid of journal entries): every column of the csv, in its order, the values as the csv holds them, the headers as the csv's names, the columns sharing the width. Only `ec_min`, `ec_max`, `wc_min` and `wc_max` editable; the others greyed out. The flowering rooms in walk order (`walk_order` of `seed_rooms.csv`: the morning rooms, then the afternoon ones), each `left` then `right`.
 
   ```
   reading_status  date_time                  room  room_side  ec_min  ec_max  wc_min  wc_max
@@ -133,12 +133,12 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
   ```
 
 - Each cell edited in place, written at once. Nothing checked: staging judges.
-- The rooms: the app's own list, `FLOWERING_ROOMS` in `settings.py`, kept by hand in step with the seed, as the walks' rooms are (`journal_entries/settings.py`).
+- The rooms: every room of `ref_rooms` whose `assigned_stage` is `ROOM_STAGE` (`settings.py`, `flowering`), read from the warehouse the first time a draft is made new in a server's process (`_shared/core/warehouse/rooms.py`, the DAG `get_reference_data`), since 2026-12-15. A change of `seed_rooms.csv` reaches the app at its next start, after `setup_warehouse`; staging's row count test reads the same rooms (2 rows per room), so nothing is kept by hand.
 
 ### The day's draft
 
 - One working file, `WORK_IN_PROGRESS_MOUNT/grosens_readings/grosens.csv`, as each walk's (`journal_entries/<walk>.csv`), the shared `WorkInProgressCsv` (`_shared/core/work_in_progress_csv.py`): it outlives a refresh, another tab and a restart.
-- Submit deletes it once copied to the user files. Made again when missing, by the page or an edit: from today's submitted file when there is one (the page gives today), its rows as Submit made them ready; else its 40 rows, `in_progress`, their values empty.
+- Submit deletes it once copied to the user files. Made again when missing, by the page or an edit: from today's submitted file when there is one (the page gives today), its rows as Submit made them ready; else 2 rows per flowering room, `in_progress`, their values empty.
 - A new day starts empty: the next day there is no file of the day, so new rows. Nothing compared.
 - Never submitted, such as left past midnight, or changed after its Submit: the working file is there, so kept, and its next Submit is that day's file. A file is always one day, as Submit gives every row its moment.
 - Its format is the submitted file's (bronze's columns), `reading_status` and `date_time` set as above. A line of the grid is a row, found by its room and room side.
@@ -157,9 +157,9 @@ Modelled on `journal_entries` (`python/src/journal_entries/`), simpler: no pen, 
 ### Code
 
 - `grosens_readings/core/`: the day's csv, `grosens_readings_csv.py` (`DATASET`, the columns, the rows), and its submission is the shared `Submission`, which copies the draft. No UI, so tested without a browser.
-- `grosens_readings/pages/home/`: the page, `home_page.py`, and its grid, `ui/readings_grid.py`: the shared `WorkInProgressGrid` (`_shared/ui/`) with what a cell takes, `read_cell_input`: a number, its `,` made `.`.
+- `grosens_readings/pages/home/`: the page, `home_page.py`, the shared submit page (`_shared/ui/submit_page.py`) with what a cell takes, `read_cell_input`: a number, its `,` made `.` (`core/decimal_input.py`).
 - Shared with journal entries: in `_shared/core/warehouse/`, `submission.py` (the submission and its load started), `load_dataset.py` (Airflow's calls), the file's folder and name in `_shared/settings.py`, and in `_shared/ui/` the submit flow with its load dialog and report box, and the failure tooltip. The flow gives the page each load's outcome (`on_load_ended`) to highlight its grid.
-- The csv's columns are bronze's: `get_csv_columns()` reads `bronze_columns.get(DATASET)`, and `DATASETS = (DATASET,)` in `web_app.py`, so the server reads them as it starts and stops when there are none.
+- The csv's columns are `GrosensReading`'s fields, in bronze's order (`WorkInProgressCsv.get_columns`): a row class that drifts from bronze is refused by the load, at ingest.
 
 ## The output
 

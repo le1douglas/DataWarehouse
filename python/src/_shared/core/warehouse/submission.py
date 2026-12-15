@@ -15,6 +15,7 @@ from datetime import date, datetime
 import httpx
 
 from _shared.core.warehouse import load_dataset
+from _shared.core.warehouse.airflow_api import DagRun
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,11 @@ class Submission:
         shutil.copyfile(self._draft.path, self.target)
         self._draft.delete()
 
+    @property
+    def file_name(self) -> str:
+        """The name of target, such as 2026-12-15-morning.csv: what the load dialog shows."""
+        return self.target.name
+
     def is_overwriting(self) -> bool:
         """Whether the file is already there, which writing it overwrites."""
         return self.target.exists()
@@ -55,9 +61,8 @@ class Submission:
         return await load_dataset.start_run(self.dataset, self.target)
 
 
-async def find_todays_run(draft: WorkInProgressCsv, today: date) -> tuple[str, str] | None:
-    """The id and the state of the latest run of the draft's submitted file of today, ended or not. None when it has
-    none.
+async def find_todays_run(draft: WorkInProgressCsv, today: date) -> DagRun | None:
+    """The latest run of the draft's submitted file of today, ended or not. None when it has none.
 
     - httpx.HTTPError: Airflow could not be reached or refused the call
     """
@@ -72,4 +77,4 @@ async def is_loading(draft: WorkInProgressCsv, today: date) -> bool:
     except httpx.HTTPError as error:
         logger.warning("%s: its latest load not read: %r", draft.name, error)
         return False
-    return run is not None and not load_dataset.has_ended(run[1])
+    return run is not None and not run.has_ended()

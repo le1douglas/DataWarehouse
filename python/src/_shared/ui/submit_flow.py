@@ -8,17 +8,17 @@ it is shown.
 
 import logging
 from collections.abc import Callable
-from datetime import datetime
 
 import httpx
 from nicegui import ui
 
+from _shared.core import clock
 from _shared.core.warehouse import load_dataset
+from _shared.core.warehouse.airflow_api import POLL_INTERVAL, DagRun
 from _shared.core.warehouse.load_outcome import LoadOutcome, read_run_outcome
 from _shared.core.warehouse.load_step import FIRST_LOAD_STEPS
 from _shared.core.warehouse.submission import Submission, find_todays_run
 from _shared.core.work_in_progress_csv import WorkInProgressCsv
-from _shared.settings import TIMEZONE
 from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.load_dialog import LoadDialog
 from _shared.ui.load_report_box import LoadReportBox
@@ -29,7 +29,7 @@ _REPLACE_QUESTION = "Today's submission is there already. Replace its readings w
 logger = logging.getLogger(__name__)
 
 
-def _ignore(*_: object) -> None:
+def do_nothing(*_: object) -> None:
     """A callback the page does not give."""
 
 
@@ -58,9 +58,9 @@ class SubmitFlow:
     def __init__(
         self,
         draft: WorkInProgressCsv,
-        on_user_done: Callable[[], None] = _ignore,
-        on_file_written: Callable[[Submission], None] = _ignore,
-        on_load_ended: Callable[[LoadOutcome], None] = _ignore,
+        on_user_done: Callable[[], None] = do_nothing,
+        on_file_written: Callable[[Submission], None] = do_nothing,
+        on_load_ended: Callable[[LoadOutcome], None] = do_nothing,
     ) -> None:
         self._draft = draft
         self._on_user_done = on_user_done
@@ -77,7 +77,7 @@ class SubmitFlow:
         self._report_box = LoadReportBox()
         # each look at the followed run, once the one before has ended: on only while a run is followed
         # - a timer: it stops with the page's client
-        self._poll_timer = ui.timer(load_dataset.POLL_INTERVAL, self._look_at_run, active=False)
+        self._poll_timer = ui.timer(POLL_INTERVAL, self._look_at_run, active=False)
         # the latest run, read once the page is connected: a timer once, in the page's context
         ui.timer(0, self._read_latest_run, once=True)
 
@@ -101,15 +101,15 @@ class SubmitFlow:
             self._is_submitting = False
 
     async def _submit(self) -> None:
-        moment = datetime.now(TIMEZONE)
+        moment = clock.now()
         submission = Submission(self._draft, moment)
         try:
             run = await find_todays_run(self._draft, moment.date())
         except httpx.HTTPError as error:
             ui.notify(f"Not submitted, Airflow not reached: {error}", type="negative")
             return
-        if run is not None and not load_dataset.has_ended(run[1]):
-            self._follow(run[0], submission.target.name)
+        if run is not None and not run.has_ended():
+            self._follow(run.run_id, submission.file_name)
             return
         if submission.is_overwriting() and not await self._confirm_dialog.ask(_REPLACE_QUESTION, "Replace", "save"):
             return
@@ -123,15 +123,15 @@ class SubmitFlow:
         try:
             run_id = await submission.start_load()
         except httpx.HTTPError as error:
-            logger.warning("%s: not loaded: %r", submission.target.name, error)
-            self._show_outcome(LoadOutcome(headline=f"Not loaded: {error}", is_reported=False))
+            logger.warning("%s: not loaded: %r", submission.file_name, error)
+            self._show_outcome(LoadOutcome.unreported(f"Not loaded: {error}"))
             return
-        self._follow(run_id, submission.target.name)
+        self._follow(run_id, submission.file_name)
 
     async def _read_latest_run(self) -> None:
         """As the page opens: the latest run of the draft's file of today. Not ended, followed; ended, its outcome,
         but for a published one, which shows nothing. Airflow not reached: the page as it is, a warning logged."""
-        today = datetime.now(TIMEZONE).date()
+        today = clock.today()
         try:
             run = await find_todays_run(self._draft, today)
         except httpx.HTTPError as error:
@@ -139,11 +139,10 @@ class SubmitFlow:
             return
         if run is None:
             return
-        run_id, run_state = run
-        if not load_dataset.has_ended(run_state):
-            self._follow(run_id, self._draft.get_submitted_file_path(today).name)
+        if not run.has_ended():
+            self._follow(run.run_id, self._draft.get_submitted_file_path(today).name)
             return
-        outcome = await read_run_outcome(run_id)
+        outcome = await read_run_outcome(run.run_id)
         self._on_load_ended(outcome)
         if not outcome.is_published:
             self._show_outcome(outcome)
@@ -162,12 +161,13 @@ class SubmitFlow:
         if run_id is None:
             return
         try:
-            run_state, steps = await load_dataset.read_progress(run_id)
+            run: DagRun = await load_dataset.get_run(run_id)
+            steps = await load_dataset.read_steps(run)
         except httpx.HTTPError as error:
             logger.warning("run %s: its state not read, read again: %r", run_id, error)
             return
         self._load_dialog.show_steps(steps)
-        if load_dataset.has_ended(run_state):
+        if run.has_ended():
             self._poll_timer.deactivate()
             self._run_id = None
             outcome = await read_run_outcome(run_id)

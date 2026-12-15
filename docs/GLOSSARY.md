@@ -39,12 +39,17 @@ _Avoid_: Spot, position, location
 **Walk**:
 One pass through a set of rooms, in a fixed order, to measure the journal entries of each: the room open in the drip and drain web app, and every journal entry confirmed on the way. The walk is chosen before the pen is connected, and each walk has its own csv, which holds one pass. A walk submitted again the same day replaces that day's readings, once the user confirms. There are three:
 - the morning walk and the afternoon walk, through the rooms whose room time is morning or afternoon: 4 journal entries per room, all at bench 4, one at each of its relative positions measured
-- the mother walk, through the two mother rooms: 2 journal entries at each of the 10 benches of a room
+- the mother walk, through the mother rooms: 2 journal entries at each of the 10 benches of a room
+
+A walk's rooms are those of `ref_rooms` with its assigned stage and room time (`WALKS` in the web app's `settings.py`), in walk order; its benches and spots are the app's own.
 
 _Avoid_: Daily walk, as there is more than one a day; round, session, visit
 
 **Room time**:
-The part of the day a room is measured in: `morning`, `afternoon`, or `all_day` for the mother rooms. It decides which walk a room is in.
+The part of the day a room is measured in: `morning`, `afternoon`, or `all_day` for the mother rooms. With the assigned stage, it decides which walk a room is in.
+
+**Walk order**:
+The place of a room in the walk through every room, 1 for the first: `walk_order` in `seed_rooms.csv`. Each walk takes its rooms in this order, and so does the GroSens draft. A table keeps no order of its own, so it is a column.
 
 ### Plants batches
 

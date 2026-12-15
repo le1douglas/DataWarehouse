@@ -9,16 +9,14 @@ rows with is its subclasses': its row class and its csv class.
 """
 
 import csv
-import os
 import shutil
 from abc import ABC, abstractmethod
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from datetime import date, datetime
 from pathlib import Path
 
-from _shared.core.warehouse import bronze_columns
 from _shared.core.work_in_progress_row import NOT_AVAILABLE, WorkInProgressRow
-from _shared.settings import get_submitted_file_name, get_submitted_files_folder
+from _shared.settings import WORK_IN_PROGRESS_MOUNT, get_submitted_file_name, get_submitted_files_folder
 
 
 class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
@@ -35,11 +33,11 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
     - only the web app works on it, one visitor at a time, so nothing guards against another program or writer. a few
       rows on a local disk, so it is read and written in the event loop
     - each subclass sets DATASET and ROW, and gives the keys of its unit (get_keys): one without them cannot be made
-    - the columns in the bronze table's order, whatever the order of ROW's fields
+    - the columns ROW's fields, in their order: the bronze table's columns, declared once in Python
     - every field can be set (write_row): which ones a person edits is the page's
     """
 
-    # the dataset of the csv: its columns are those of its bronze table, brnz_<dataset>
+    # the dataset of the csv, its folder and the load's dataset: its bronze table is brnz_<dataset>
     DATASET: str
     # the class of its rows
     ROW: type[Row]
@@ -47,13 +45,16 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
     def __init__(self, name: str, today: date) -> None:
         self.name = name
         self._today = today
-        self.path = Path(os.environ["WORK_IN_PROGRESS_MOUNT"]) / self.DATASET / f"{name}.csv"
+        self.path = WORK_IN_PROGRESS_MOUNT / self.DATASET / f"{name}.csv"
 
     @classmethod
     def get_columns(cls) -> tuple[str, ...]:
-        """The columns of the csv, in its order: those of dw_bronze.brnz_<dataset>, read when the app started
-        (bronze_columns)."""
-        return bronze_columns.get(cls.DATASET)
+        """The columns of the csv, in its order: ROW's fields, as the bronze table brnz_<dataset> has them.
+
+        - a ROW that drifts from bronze is caught by the load: ingest refuses a header that is not bronze's columns,
+          and the page shows why
+        """
+        return tuple(field.name for field in fields(cls.ROW))
 
     def get_submitted_file_path(self, day: date) -> Path:
         """The draft's submitted file of the day, its folder and name the shared settings' (get_submitted_files_folder,
@@ -67,8 +68,8 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
     def read_rows(self) -> list[Row]:
         """Every row as it is on disk, every value as text. Made when missing.
 
-        - ValueError: its header is not the bronze table's columns, in their order
-        - TypeError: ROW and the csv differ, a column without a field or a field without a column
+        - ValueError: its header is not ROW's fields, in their order, such as a working file written before ROW
+          changed
         """
         self._create()
         with self.path.open(newline="") as file:

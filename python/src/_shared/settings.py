@@ -12,7 +12,9 @@ TIMEZONE = ZoneInfo(os.environ["TZ"])
 VERSION = os.environ["RELEASE"]
 # the user files (USER_FILES_DIR in the env file), at the same path as in airflow: a load's file_path is relative to it
 USER_FILES_MOUNT = Path(os.environ["USER_FILES_MOUNT"])
-# Airflow's REST API, which a web app starts a load through (core/warehouse/load_dataset.py)
+# the drafts, each web app's work-in-progress csvs: a volume of their own, dev and prod each theirs
+WORK_IN_PROGRESS_MOUNT = Path(os.environ["WORK_IN_PROGRESS_MOUNT"])
+# Airflow's REST API, which a web app starts a load through (core/warehouse/airflow_api.py)
 AIRFLOW_API_URL = os.environ["AIRFLOW_API_URL"]
 
 

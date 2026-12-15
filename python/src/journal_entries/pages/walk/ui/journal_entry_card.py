@@ -1,7 +1,7 @@
 """One journal entry of the drip and drain page as a card: what it shows, nothing of what it needs."""
 
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, Protocol
 
 from nicegui import ui
 
@@ -22,19 +22,46 @@ UNCONFIRMED_LOOK = "cursor-pointer"
 GREYED_OUT = "opacity-30"
 
 
+class CardActions(Protocol):
+    """What a card asks of its page: the walk page (WalkPage) is one. Each is the page's, a card only calls it.
+
+    - the entry's position where the act needs one: a card stands for one entry
+    """
+
+    def is_confirm_allowed(self) -> bool:
+        """Whether Confirm of the selected entry is enabled, asked again whenever the card is drawn."""
+        ...
+
+    def select(self, position: AbsolutePosition) -> None: ...
+
+    def confirm(self) -> None: ...
+
+    def skip(self) -> None: ...
+
+    def ask_delete(self, position: AbsolutePosition) -> Awaitable[None]: ...
+
+    def press(self, key: str) -> None:
+        """A key typed in the ml, by the name the browser gives it."""
+        ...
+
+    def write(self, entry: JournalEntry) -> None:
+        """The entry whole, at each change typed in it."""
+        ...
+
+
 class JournalEntryCard(ui.card):
     """A journal entry as a card, drawn again by the page whenever the walk's selection or list changes.
 
-    It stores nothing: it shows the entry, and what is typed goes straight into it, then to on_change, the entry
+    It stores nothing: it shows the entry, and what is typed goes straight into it, then to actions.write, the entry
     whole, at each change. Every card has the same parts in the same place: the live values, the ml, the remarks and
-    the buttons. Only what is in them differs, by the status of the entry, derived and never stored:
-    - confirmed (its reading_status not in_progress): read only, and Delete (on_delete). a skipped one greyed out
+    the buttons. Only what is in them differs, by the status of the entry, derived and never stored. What a click or a
+    key does is the page's (CardActions):
+    - confirmed (its reading_status not in_progress): read only, and Delete (ask_delete). a skipped one greyed out
     - selected: its ml and remarks bound to the entry, its live values to the walk's (live_values), so the pen and
-      the typing show by themselves, the live values blinking. Confirm (on_confirm), enabled while
-      is_confirm_allowed says so, and Skip (on_skip). every key in the ml is passed on (on_key, the name the
-      browser gives it)
+      the typing show by themselves, the live values blinking. Confirm (confirm), enabled while is_confirm_allowed
+      says so, and Skip (skip). every key in the ml is passed on (press)
     - unconfirmed: its ml and remarks bound to the entry too, its live values the entry's, as the csv has them.
-      Confirm and Skip disabled. a tap anywhere on it selects it (on_select)
+      Confirm and Skip disabled. a tap anywhere on it selects it (select)
     """
 
     def __init__(
@@ -42,16 +69,11 @@ class JournalEntryCard(ui.card):
         entry: JournalEntry,
         is_selected: bool,
         live_values: dict[str, str],
-        is_confirm_allowed: Callable[[], bool],
-        on_select: Callable[[], Any],
-        on_confirm: Callable[[], Any],
-        on_skip: Callable[[], Any],
-        on_delete: Callable[[], Any],
-        on_key: Callable[[str], Any],
-        on_change: Callable[[JournalEntry], Any],
+        actions: CardActions,
     ) -> None:
         super().__init__()
-        self._is_confirm_allowed = is_confirm_allowed
+        self._is_confirm_allowed = actions.is_confirm_allowed
+        position = entry.get_key()
         self.classes("w-full")
         # each step places its elements in the card, so all of them inside it
         with self:
@@ -60,15 +82,15 @@ class JournalEntryCard(ui.card):
             ui.space()
             # the buttons last, drawn by each, so they are in the same place on every card
             if not entry.is_in_progress():
-                self._show_confirmed(entry, on_delete)
+                self._show_confirmed(entry, on_delete=lambda: actions.ask_delete(position))
             elif is_selected:
-                self._bind_entry(entry, on_change)
+                self._bind_entry(entry, actions.write)
                 self._bind_live_values(live_values)
-                self._enable_selected(on_confirm, on_skip, on_key)
+                self._enable_selected(actions.confirm, actions.skip, actions.press)
             else:
-                self._bind_entry(entry, on_change)
+                self._bind_entry(entry, actions.write)
                 self._show_live_values(entry)
-                self._enable_unconfirmed(on_select)
+                self._enable_unconfirmed(on_select=lambda: actions.select(position))
 
     @property
     def is_confirm_allowed(self) -> bool:

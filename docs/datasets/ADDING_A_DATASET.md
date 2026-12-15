@@ -128,7 +128,7 @@ Bronze is the file as sent, not the model: one column per header name.
   The next `up` would run it too (`postgres-init`).
 - `IF NOT EXISTS` never changes a table that exists. While the header is still being settled on dev, a changed column list needs the table dropped by hand on dev first, with its test rows. Once the table is in prod, changing it is not covered yet.
 
-Nothing else knows the dataset yet: `load_dataset` and `get_bronze_columns` list the datasets from the staging models (`airflow/dags/utils/datasets.py`), so the dataset appears in their dropdowns with step 2.4, after its table exists.
+Nothing else knows the dataset yet: `load_dataset` lists the datasets from the staging models (`airflow/dags/utils/datasets.py`), so the dataset appears in their dropdowns with step 2.4, after its table exists.
 
 ### 2.2 User files folder
 
@@ -178,7 +178,7 @@ The only code written for one source. `docs/CODING_STANDARDS.md` (Naming) holds 
 - a threshold that is a rule of its own is a var in `dbt_project.yml`, named and commented (`unreliable_reading_max_ml`).
 - no `: ` in a description: yml reads it as a mapping and the parse fails. Rephrase (parentheses) or quote it.
 
-From here on the dataset is in the dropdowns of `load_dataset` and `get_bronze_columns`, from the next parse of their DAG files.
+From here on the dataset is in the dropdown of `load_dataset`, from the next parse of its DAG files.
 
 ### 2.5 Silver
 
@@ -250,7 +250,7 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 ### 3.2 The app against bronze
 
 - the web app's own folder, `<dataset>/`, named after its dataset: a new web app is a new folder with its `web_app.py`, which the server finds (`_shared/main.py`).
-- the module that writes the file names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_csv.py`), and the web app lists it in `DATASETS` (`<web app>/web_app.py`) from the start: the server reads its bronze columns as it starts, through the DAG `get_bronze_columns` (`_shared/core/warehouse/bronze_columns.py`), and stops when there are none. The file is written in bronze's order.
+- the module that writes the file names its dataset, `DATASET` (`journal_entries/core/journal_entry/journal_entry_csv.py`), and its row class (`journal_entries/core/journal_entry/journal_entry.py`) declares the file's columns, one field per column of the bronze table, in its order: the csv's columns are the row class's fields (`WorkInProgressCsv.get_columns`). A row class that drifts from bronze is caught by the load: ingest refuses a header that is not bronze's columns, and the page shows why.
 - two files: the draft's working file, in the work-in-progress volume, written on every edit; and the submitted file, in the user files, written by Submit, which the load reads. Submit deletes the working file once it is copied, so no edit reaches the load; a missing working file is made again from today's submitted file when there is one, else new (`WorkInProgressCsv._create`).
 - the file goes to the dataset's user files folder, `USER_FILES_MOUNT / "<dataset>"` (`<web app>/settings.py`), made when missing: the webapps container mounts the whole user files folder (`docker/compose.yaml`, the `webapps` service's `volumes`), so nothing there changes.
 - the load is started through Airflow's API (`_shared/core/warehouse/load_dataset.py`), and the failures it reports shown row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).

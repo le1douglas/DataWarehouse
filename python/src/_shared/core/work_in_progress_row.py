@@ -28,8 +28,9 @@ class WorkInProgressRow(ABC):
     """One row of a work-in-progress csv, every field text, as in the csv: the csv's row is ROW(**row), the object's
     row asdict(row), nothing converted. What every row shares is here, a dataset's rules are its subclass's methods.
 
-    - a subclass per dataset, a dataclass: one field per column of its bronze table, the same names, every field str.
-      the columns named again in Python, for now: a row class and a csv that differ fail at the first read
+    - a subclass per dataset, a dataclass: one field per column of its bronze table, the same names, in its order,
+      every field str. the csv's columns (WorkInProgressCsv.get_columns): a row class that differs from bronze is
+      refused by the load, at ingest
     - reading_status and date_time its own fields, first, as in the bronze table: every web app's dataset has them,
       the state columns, set by the app, never a value of the row, and always together (mark)
     - "" not filled yet, n.a not taken (NOT_AVAILABLE): no None

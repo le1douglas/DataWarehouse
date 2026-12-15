@@ -1,22 +1,24 @@
 """The walk through the rooms, such as the morning walk: no UI, so it is tested without a browser."""
 
-from datetime import datetime
-
+from _shared.core import clock
 from _shared.core.work_in_progress_row import NOT_AVAILABLE
-from _shared.settings import TIMEZONE
 from journal_entries.core.journal_entry.journal_entry import DECIMALS, METRICS, AbsolutePosition, JournalEntry
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
-from journal_entries.settings import get_always_allow_review
 
 # the step of each direction through the open room, by the grid of two columns: left and right in walk order, up
 # and down in the same column. one column, on a narrow screen, is not followed: a keyboard means a wide one
 DIRECTION_STEPS = {"left": -1, "right": 1, "up": -2, "down": 2}
 
 
-def is_review_allowed(draft: JournalEntryCsv) -> bool:
+def get_walk_title(name: str) -> str:
+    """The walk's name for people, such as Morning walk: its button, its pages' titles, its settings."""
+    return f"{name.capitalize()} walk"
+
+
+def is_review_allowed(draft: JournalEntryCsv, always_allow_review: bool) -> bool:
     """The walk of the draft may be reviewed, and so submitted: once it is complete, but always with always allow
-    review set."""
-    return get_always_allow_review() or draft.is_complete()
+    review set (the settings dialog's, given by the page)."""
+    return always_allow_review or draft.is_complete()
 
 
 class Walk:
@@ -109,9 +111,6 @@ class Walk:
         """Every entry of every room is confirmed: no row of the draft in_progress."""
         return self.draft.is_complete()
 
-    def is_review_allowed(self) -> bool:
-        return is_review_allowed(self.draft)
-
     def get_room_index(self) -> int:
         """The place of the open room in the walk, 0 for the first."""
         return self.get_rooms().index(self.open_room)
@@ -139,7 +138,7 @@ class Walk:
         taken = entry.with_live_values(self.live_values)
         if not taken.is_ready():
             raise ValueError("the selected entry is not ready to be confirmed")
-        self.write(taken.make_confirmed(device, datetime.now(TIMEZONE)))
+        self.write(taken.make_confirmed(device, clock.now()))
         self._select_next()
 
     def skip(self) -> None:
@@ -147,7 +146,7 @@ class Walk:
         entry = self.get_selected_entry()
         if entry is None:
             raise ValueError("no entry is selected")
-        self.write(entry.make_skipped(datetime.now(TIMEZONE)))
+        self.write(entry.make_skipped(clock.now()))
         self._select_next()
 
     def delete(self, position: AbsolutePosition) -> None:

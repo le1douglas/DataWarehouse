@@ -1,21 +1,22 @@
 """The settings dialog of the home page: every setting of settings.py, the app's and the timezone of _shared, read
 only, and the pen and always allow review."""
 
-from datetime import datetime
-
 from nicegui import events, ui
 
+from _shared.core import clock
+from _shared.core.warehouse.rooms import get_room_names
 from _shared.settings import TIMEZONE, get_submitted_file_name, get_submitted_files_folder
-from journal_entries import settings
+from journal_entries import preferences, settings
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
+from journal_entries.core.walk.walk import get_walk_title
 
 
 class SettingsDialog(ui.dialog):
     """Every setting of settings.py as the app read it when it started: what every walk shares, then each walk.
 
     - every field read only: the settings are changed in settings.py
-    - but the pen: set here (settings.get_pen), used by the next walk page opened
-    - and always allow review: set here (settings.get_always_allow_review), read at each check of Review and Submit
+    - but the pen: set here (preferences.py), used by the next walk page opened
+    - and always allow review: set here (preferences.py), read at each check of Review and Submit
     - opened by the page, such as from the gear of the status bar. OK, Escape or a click outside closes it
     """
 
@@ -38,24 +39,27 @@ def _show_shared_settings() -> None:
     ui.input("Submission folder", value=str(submit_dir)).props("readonly").classes("w-full")
     # temporary: the same submission in the old format, as long as a published load writes it
     ui.input("Old submission folder", value=str(settings.OLD_SUBMIT_DIR)).props("readonly").classes("w-full")
-    ui.select(settings.PENS, label="Pen", value=settings.get_pen(), on_change=_set_pen).classes("w-full")
-    ui.switch("Always allow review", value=settings.get_always_allow_review(), on_change=_set_always_allow_review)
+    ui.select(settings.PENS, label="Pen", value=preferences.get_pen(), on_change=_set_pen).classes("w-full")
+    ui.switch("Always allow review", value=preferences.get_always_allow_review(), on_change=_set_always_allow_review)
 
 
 def _set_pen(event: events.ValueChangeEventArguments) -> None:
-    settings.set_pen(event.value)
+    preferences.set_pen(event.value)
 
 
 def _set_always_allow_review(event: events.ValueChangeEventArguments) -> None:
-    settings.set_always_allow_review(event.value)
+    preferences.set_always_allow_review(event.value)
 
 
 def _show_walk_settings(name: str, walk_settings: settings.WalkSettings) -> None:
-    """The walk under its name: its rooms, benches and spots, its csv, and the name of its submission."""
-    ui.label(f"{name.capitalize()} walk").classes("font-bold")
-    ui.textarea("Rooms", value=", ".join(walk_settings.rooms)).props("readonly autogrow").classes("w-full")
+    """The walk under its name: its rooms as the server read them, benches and spots, its csv, and the name of its
+    submission."""
+    ui.label(get_walk_title(name)).classes("font-bold")
+    rooms = get_room_names(walk_settings.assigned_stage, walk_settings.room_time)
+    rooms_label = f"Rooms: {walk_settings.assigned_stage}, {walk_settings.room_time}"
+    ui.textarea(rooms_label, value=", ".join(rooms)).props("readonly autogrow").classes("w-full")
     ui.input("Benches", value=", ".join(walk_settings.benches)).props("readonly").classes("w-full")
     ui.textarea("Spots", value=", ".join(walk_settings.spots)).props("readonly autogrow").classes("w-full")
-    draft = JournalEntryCsv(name, datetime.now(TIMEZONE).date())
+    draft = JournalEntryCsv(name, clock.today())
     ui.input("Csv", value=str(draft.path)).props("readonly").classes("w-full")
     ui.input("Submission name", value=get_submitted_file_name(name, "<yyyy-mm-dd>")).props("readonly").classes("w-full")
