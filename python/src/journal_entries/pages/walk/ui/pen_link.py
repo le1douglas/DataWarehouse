@@ -15,7 +15,6 @@ from nicegui.events import GenericEventArguments
 from journal_entries.core.pens.mock_pen import SEND_INTERVAL, MockPen
 from journal_entries.core.pens.one_pen import OnePen
 from journal_entries.core.pens.pen import Pen
-from journal_entries.settings import MOCK_PEN, ONE_PEN
 
 # the browser's side of the OnePen: the chooser, the connection and the notifications
 ONE_PEN_JS = (Path(__file__).parent / "one_pen.js").read_text()
@@ -25,17 +24,15 @@ type AttachConnect = Callable[[ui.button], None]
 
 
 def link_pen(
-    pen_key: str, on_live: Callable[[str, float | None], None], on_error: Callable[[str], None]
+    use_mock_pen: bool, on_live: Callable[[str, float | None], None], on_error: Callable[[str], None]
 ) -> tuple[Pen, AttachConnect]:
-    """The pen of the key (settings.PENS), its live values to on_live, its errors to on_error, linked to the page,
-    and what makes a button connect it."""
-    if pen_key == MOCK_PEN:
+    """The MockPen or the OnePen (settings.USE_MOCK_PEN), its live values to on_live, its errors to on_error, linked
+    to the page, and what makes a button connect it."""
+    if use_mock_pen:
         mock_pen = MockPen(on_live=on_live, on_error=on_error)
         return mock_pen, link_mock_pen(mock_pen)
-    if pen_key == ONE_PEN:
-        one_pen = OnePen(on_live=on_live, on_error=on_error)
-        return one_pen, link_one_pen(one_pen)
-    raise ValueError(f"no pen {pen_key!r}: one of settings.PENS")
+    one_pen = OnePen(on_live=on_live, on_error=on_error)
+    return one_pen, link_one_pen(one_pen)
 
 
 def link_one_pen(pen: OnePen) -> AttachConnect:

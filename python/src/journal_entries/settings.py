@@ -1,12 +1,13 @@
 """What differs per site and setup for the journal entries web app, not with the code: changed here, without
-touching any logic. The pen and always allow review, set in the settings dialog of the home page, are
-preferences.py's: here only their defaults. What every web app shares is in python/src/_shared/settings.py.
+touching any logic. The mock pen and always allow review are persistent settings: set in the settings dialog of the home
+page, their defaults here. What every web app shares is in python/src/_shared/settings.py.
 
-- no NiceGUI: core/ reads it
+- no NiceGUI named here: core/ reads it. The persistent settings bring it in, through _shared/persistent_setting.py
 """
 
 from dataclasses import dataclass
 
+from _shared.persistent_setting import PersistentSetting
 from _shared.settings import USER_FILES_MOUNT
 
 # the app's name for people: at /, and in its pages' titles
@@ -63,14 +64,11 @@ WALKS = {
 OLD_SUBMIT_DIR = USER_FILES_MOUNT / "journal_entries__legacy"
 
 
-# every pen the walk page can use (core/pens), by the value the setting stores → its name in the settings dialog
-ONE_PEN = "one_pen"
-MOCK_PEN = "mock_pen"
-PENS = {ONE_PEN: "OnePen", MOCK_PEN: "Mock pen"}
-# the pen until the settings dialog sets one (preferences.py)
-DEFAULT_PEN = ONE_PEN
+# the walk page uses the MockPen instead of the OnePen (core/pens), read as it opens: False until the settings dialog
+# sets it
+USE_MOCK_PEN = PersistentSetting("use_mock_pen", False)
 
-# Review (walk page) and Submit (review page) allowed only once every journal entry of the walk is confirmed, until
-# the settings dialog sets otherwise (preferences.py). True: allowed always, complete walk or not
+# Review (walk page) and Submit (review page) allowed only once every journal entry of the walk is confirmed, read at
+# each check: False until the settings dialog sets otherwise. True: allowed always, complete walk or not
 # - set True to try out the load report on a test csv: the walk cannot parse its values, such as ml 3.5
-DEFAULT_ALWAYS_ALLOW_REVIEW = False
+ALWAYS_ALLOW_REVIEW = PersistentSetting("always_allow_review", False)

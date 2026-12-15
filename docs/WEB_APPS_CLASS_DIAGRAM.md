@@ -32,6 +32,12 @@ classDiagram
             get_submitted_files_folder(dataset) Path
             get_submitted_file_name(draft_name, day) str
         }
+        class PersistentSetting~T~ {
+            key: str
+            default: T
+            get() T
+            set(value)
+        }
     }
 
     namespace shared_core {
@@ -450,7 +456,8 @@ classDiagram
             <<module>>
             TITLE
             WALKS: dict of WalkSettings
-            PENS
+            USE_MOCK_PEN: PersistentSetting
+            ALWAYS_ALLOW_REVIEW: PersistentSetting
             OLD_SUBMIT_DIR
         }
         class WalkSettings {
@@ -459,13 +466,6 @@ classDiagram
             room_time: str
             benches: tuple
             spots: tuple
-        }
-        class preferences {
-            <<module>>
-            get_pen() str
-            set_pen(pen)
-            get_always_allow_review() bool
-            set_always_allow_review(value)
         }
     }
 
@@ -576,7 +576,7 @@ classDiagram
         class WalkCompleteDialog
         class pen_link {
             <<module>>
-            link_pen(pen_key, on_live, on_error) Pen
+            link_pen(use_mock_pen, on_live, on_error) Pen
         }
     }
 
@@ -628,19 +628,19 @@ classDiagram
     WalkPage *-- WalkCompleteDialog
     WalkPage *-- ConfirmDialog
     WalkPage *-- StatusBar
-    WalkPage --> preferences
+    WalkPage --> journal_settings : USE_MOCK_PEN, ALWAYS_ALLOW_REVIEW
     WalkPage --> walk : is_review_allowed
 
     walk_review_page --> submit_page
     walk_review_page --> to_old_journal_entries : on_file_written
-    walk_review_page --> preferences
+    walk_review_page --> journal_settings : ALWAYS_ALLOW_REVIEW
     journal_home_page *-- SettingsDialog
-    SettingsDialog --> preferences
+    SettingsDialog --> journal_settings : sets USE_MOCK_PEN, ALWAYS_ALLOW_REVIEW
 ```
 
 | Namespace | Folder |
 |---|---|
-| `journal_entries` | `python/src/journal_entries/` (`web_app.py`, `routes.py`, `settings.py`, `preferences.py`) |
+| `journal_entries` | `python/src/journal_entries/` (`web_app.py`, `routes.py`, `settings.py`) |
 | `journal_entries_core_journal_entry` | `python/src/journal_entries/core/journal_entry/` (`to_old_journal_entries.py` temporary) |
 | `journal_entries_core_walk` | `python/src/journal_entries/core/walk/` |
 | `journal_entries_core_pens` | `python/src/journal_entries/core/pens/` |

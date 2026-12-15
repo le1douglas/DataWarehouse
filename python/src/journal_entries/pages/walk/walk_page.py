@@ -34,8 +34,7 @@ from journal_entries.pages.walk.ui.pen_link import link_pen
 from journal_entries.pages.walk.ui.room_panels import RoomPanels
 from journal_entries.pages.walk.ui.room_selector import RoomSelector
 from journal_entries.pages.walk.ui.walk_complete_dialog import WalkCompleteDialog
-from journal_entries.preferences import get_always_allow_review, get_pen
-from journal_entries.settings import WALKS
+from journal_entries.settings import ALWAYS_ALLOW_REVIEW, USE_MOCK_PEN, WALKS
 
 # the keys of the page, by the name the browser gives them, outside the fields and from the ml alike
 # - an arrow: the walk's direction through the cards of the open room
@@ -83,7 +82,9 @@ class WalkPage:
         fill_screen_height()
 
         # the values go to the selected entry
-        self._pen, attach_connect = link_pen(get_pen(), on_live=walk.receive_live_value, on_error=_notify_error)
+        self._pen, attach_connect = link_pen(
+            USE_MOCK_PEN.get(), on_live=walk.receive_live_value, on_error=_notify_error
+        )
         ConnectDialog(self._pen, attach_connect)
 
         status_bar = StatusBar(back_url=routes.HOME)
@@ -148,7 +149,7 @@ class WalkPage:
         self._walk.write(entry)
 
     def _is_review_allowed(self) -> bool:
-        return is_review_allowed(self._walk.draft, get_always_allow_review())
+        return is_review_allowed(self._walk.draft, ALWAYS_ALLOW_REVIEW.get())
 
     def _press_by_key(self, event: events.KeyEventArguments) -> None:
         if event.action.keydown:

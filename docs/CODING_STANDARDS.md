@@ -70,6 +70,8 @@ python/src/
         main.py           the server: every web app's web_app.py imported, ui.run
         settings.py       what every web app shares: TIMEZONE, VERSION, USER_FILES_MOUNT, WORK_IN_PROGRESS_MOUNT,
                           AIRFLOW_API_URL, and a submitted file's folder and name
+        persistent_setting.py  a setting a person changes while the app runs (PersistentSetting), declared in
+                          settings.py with its default, kept in NiceGUI's app.storage.general
         core/             the shared behaviour: the clock (clock.py), the web apps found by their folders and what
                           each declares (web_apps.py, WebApp), the draft (work_in_progress_csv.py and _row.py), the
                           warehouse through Airflow's API (warehouse/: airflow_api.py, the one client; a load, its

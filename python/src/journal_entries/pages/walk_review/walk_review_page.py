@@ -9,8 +9,7 @@ from journal_entries import routes
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from journal_entries.core.journal_entry.to_old_journal_entries import write_old_format
 from journal_entries.core.walk.walk import get_walk_title, is_review_allowed
-from journal_entries.preferences import get_always_allow_review
-from journal_entries.settings import WALKS
+from journal_entries.settings import ALWAYS_ALLOW_REVIEW, WALKS
 
 
 @ui.page(routes.WALK_REVIEW)
@@ -27,7 +26,7 @@ def draw_walk_review_page(name: str) -> None:
     # today's: made again from today's copy after a Submit, new the next day, so not reviewed
     draft = JournalEntryCsv(name, clock.today())
     # reviewed only when submitted: a walk not complete goes back to its page, but with always allow review set
-    review_allowed = is_review_allowed(draft, get_always_allow_review())
+    review_allowed = is_review_allowed(draft, ALWAYS_ALLOW_REVIEW.get())
     if not review_allowed:
         ui.navigate.to(routes.get_walk_url(name))
         return
