@@ -1,8 +1,8 @@
 """The csv of a day's draft of GroSens readings: one row per flowering room side, what the grid shows and edits, and
 what Submit copies to the user files as it is.
 
-What the dataset fills its rows with is here: the room sides, the decimal separator, the reading_status and
-date_time set as the draft is made ready for Submit. A row is a GrosensReading (grosens_reading.py). The file's format
+What the dataset fills its rows with is here: the room sides, the reading_status and date_time set as the draft is
+made ready for Submit. A row is a GrosensReading (grosens_reading.py). The file's format
 and mechanics are the shared WorkInProgressCsv's.
 """
 
@@ -15,8 +15,6 @@ from grosens_readings.settings import FLOWERING_ROOMS
 
 # the two halves of a room, each a row: left on benches 1 to 3, right on 5 to 7
 ROOM_SIDES = ("left", "right")
-# the decimal separator of the draft, the one staging reads: a , typed becomes it (format_value)
-_DECIMAL_SEPARATOR = "."
 
 # the draft's name, grosens_readings/draft.csv: one file, whatever the day
 DRAFT_NAME = "draft"
@@ -59,14 +57,8 @@ class GrosensReadingsCsv(WorkInProgressCsv[GrosensReading]):
         if any(date.fromisoformat(day) < today for day in days):
             self.delete()
 
-    def format_value(self, value: str) -> str:
-        """A , becomes ., the separator staging reads: a Dutch keyboard's number pad types ,. Every value of the row is
-        a number."""
-        return value.replace(",", _DECIMAL_SEPARATOR)
-
     def _prepare_for_submit_custom_rules(self, rows: list[GrosensReading], now: datetime) -> None:
         """Every row measured with a value, skipped without one (each empty or n.a), date_time the Submit's moment on
         every row: one moment, so a file is always one day."""
         for row in rows:
-            row.reading_status = MEASURED if row.has_value() else SKIPPED
-            row.stamp(now)
+            row.mark(MEASURED if row.has_value() else SKIPPED, now)

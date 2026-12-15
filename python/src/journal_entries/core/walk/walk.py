@@ -147,10 +147,6 @@ class Walk:
         self.journal.reset_row(position)
         self.select(position)
 
-    def read_csv_text(self) -> str:
-        """The csv as it is on disk, every room."""
-        return self.journal.read_text()
-
     def _select_next(self) -> None:
         """The next unconfirmed entry of the open room after the one just confirmed, round the room as the right
         arrow goes. When it is complete, the next room is opened, the last room excepted: nothing selected then."""

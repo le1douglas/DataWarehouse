@@ -20,7 +20,7 @@ from _shared.settings import TIMEZONE
 
 
 class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
-    """The draft of the name, <WORK_IN_PROGRESS_MOUNT>/<dataset>/<name>.csv, such as grosens_readings/2026-12-10.csv,
+    """The draft of the name, <WORK_IN_PROGRESS_MOUNT>/<dataset>/<name>.csv, such as grosens_readings/draft.csv,
     each row a ROW.
 
     - in the work-in-progress volume: it outlives a refresh and the container, and dev and prod each have their own
@@ -72,11 +72,6 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
         """
         return self._find_row(self.read_rows(), key)
 
-    def read_text(self) -> str:
-        """The csv as it is on disk, made when missing."""
-        self._create()
-        return self.path.read_text()
-
     def is_complete(self) -> bool:
         """No row is in_progress: every row is done."""
         return not any(row.is_in_progress() for row in self.read_rows())
@@ -95,11 +90,6 @@ class WorkInProgressCsv[Row: WorkInProgressRow](ABC):
     def reset_row(self, key: tuple[str, ...]) -> None:
         """Sets the row of the key back to the row it is made with: its key, in_progress, every other value empty."""
         self.write_row(self.ROW.initial(key))
-
-    def format_value(self, value: str) -> str:
-        """A value typed, as the csv writes it: as it is, unless the subclass says otherwise, such as a decimal
-        separator."""
-        return value
 
     def prepare_for_submit(self) -> datetime:
         """Makes the draft ready for Submit, by writing the csv once. Returns the moment of the Submit, taken once.

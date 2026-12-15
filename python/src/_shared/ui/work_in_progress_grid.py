@@ -1,6 +1,6 @@
 """The grid of a web app's work-in-progress csv: every row of the draft, each value edited in place, and the failures of
 the load of its submission highlighted. A dataset subclasses it only to add behaviour of its own, such as what a cell
-takes (validate_cell_input)."""
+takes (read_cell_input)."""
 
 from nicegui import events, ui
 
@@ -25,7 +25,7 @@ class WorkInProgressGrid(ui.aggrid):
     - a row's values edited (ROW.get_value_columns), the others greyed out: its key, reading_status and date_time
     - each edit written to the draft at once, object-first: the row of its key read, its field set, the row written
       and shown again as written. the column's name as text, as AG Grid sends it, stays here: no dataset's code sees
-      it. nothing checked, staging judges it: a cell takes only what validate_cell_input lets through
+      it. nothing checked, staging judges it: a cell takes only what read_cell_input lets through, as it gives it
     - the draft read when the page is drawn, and again when failures are shown: a change made in another tab shows
       then, or on a reload
     - the failures of a load: each cell its test names highlighted, or the whole row when it names none, each cell's
@@ -56,13 +56,13 @@ class WorkInProgressGrid(ui.aggrid):
         )
         self.on("cellValueChanged", self._write_value)
 
-    def validate_cell_input(self, text: str) -> bool:
-        """Whether a text typed in a cell is written, or the cell put back as it was: written, unless the subclass
-        says otherwise.
+    def read_cell_input(self, text: str) -> str | None:
+        """The text typed in a cell as it is written to the draft, or None: the cell put back as it was, nothing
+        written. As it is typed, unless the subclass says otherwise, such as a decimal separator.
 
         - a convenience for the person typing, not a check of the data: staging judges it
         """
-        return True
+        return text
 
     def show_failures(self, failures: list[FailuresFeedbackRow]) -> None:
         """Highlights the failures of the load of the submission, the ones before gone, the grid drawn again from the
@@ -97,22 +97,22 @@ class WorkInProgressGrid(ui.aggrid):
         """Writes the value typed to its row of the draft, then shows the row as written, such as GroSens' 2,5 as 2.5.
 
         - the browser sends the row as JSON: the grid turns it into the row object, for its key
-        - the row of the key read from the draft, the value set in it as the draft writes it (format_value), the row
-          written
+        - the row of the key read from the draft, the value set in it as read_cell_input gives it, the row written
         - a cell emptied is an empty string: the grid's valueParser
-        - refused by validate_cell_input: the cell put back as it was, nothing written
+        - refused by read_cell_input (None): the cell put back as it was, nothing written
         """
         data = event.args["data"]
         grid_row_id = event.args["rowId"]
         column = event.args["colId"]
         typed = event.args["newValue"]
+        value = self.read_cell_input(typed)
         # setData, not setDataValue: no cellValueChanged, so nothing written again
-        if not self.validate_cell_input(typed):
+        if value is None:
             self.run_row_method(grid_row_id, "setData", data | {column: event.args["oldValue"]})
             return
         try:
             row = self._draft.read_row(self._draft.ROW(**data).get_key())
-            setattr(row, column, self._draft.format_value(typed))
+            setattr(row, column, value)
             self._draft.write_row(row)
         except (OSError, ValueError) as error:
             ui.notify(f"Not written: {error}", type="negative")

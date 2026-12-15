@@ -31,7 +31,7 @@ class WorkInProgressRow(ABC):
     - a subclass per dataset, a dataclass: one field per column of its bronze table, the same names, every field str.
       the columns named again in Python, for now: a row class and a csv that differ fail at the first read
     - reading_status and date_time its own fields, first, as in the bronze table: every web app's dataset has them,
-      the state columns, set by the app, never a value of the row
+      the state columns, set by the app, never a value of the row, and always together (mark)
     - "" not filled yet, n.a not taken (NOT_AVAILABLE): no None
     - a plain dataclass, never NiceGUI's bindable_dataclass: the grid sends it to the browser as it is, and a
       bindable_dataclass is sent as {}
@@ -60,14 +60,16 @@ class WorkInProgressRow(ABC):
         empty in a new row (initial), so a row holds a value when one of them is set."""
         return tuple(field.name for field in fields(cls) if field.name not in (*cls.KEY_COLUMNS, *STATE_COLUMNS))
 
-    def stamp(self, moment: datetime) -> None:
-        """Sets date_time to the moment, as every web app's csv writes it: ISO 8601 to the microsecond, with its
-        offset, such as +01:00, TIMEZONE's when it was set, summer time included.
+    def mark(self, status: str, timestamp: datetime) -> None:
+        """Sets the state columns together, never one alone: reading_status to the status, date_time to the
+        timestamp, as every web app's csv writes it: ISO 8601 to the microsecond, with its offset, such as +01:00,
+        TIMEZONE's when it was set, summer time included.
 
         - every row alike: isoformat without timespec drops the microseconds when they are 0
         - staging casts it to the microsecond, and takes local_date from the start of its text
         """
-        self.date_time = moment.isoformat(timespec="microseconds")
+        self.reading_status = status
+        self.date_time = timestamp.isoformat(timespec="microseconds")
 
     def get_key(self) -> tuple[str, ...]:
         """The key of the row, its KEY_COLUMNS' values, the key that finds it."""

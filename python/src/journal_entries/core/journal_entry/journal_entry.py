@@ -2,7 +2,7 @@
 a browser.
 
 One per absolute position of the walk, filled in any order: what its card shows and what the csv writes, as it is. It
-is the same entry before and after it is confirmed, only stamped. Every rule of what a journal entry needs, by its
+is the same entry before and after it is confirmed, only marked. Every rule of what a journal entry needs, by its
 reading_status, is here. The csv, its file, is journal_entry_csv.py.
 
 Every field is text, as the csv stores it: none of them is reckoned with, so a value the review set, such as 2x, is
@@ -36,7 +36,7 @@ class JournalEntry(WorkInProgressRow):
     - ml, remarks: typed by the user, empty for none, written at each change. remarks is optional
     - read from the csv as it is: an unconfirmed one too, with what is typed in it
     - reading_status: in_progress, until it is confirmed (measured) or skipped
-    - date_time, device: stamped when it is confirmed or skipped, with its reading_status
+    - date_time, device: set when it is confirmed or skipped, with its reading_status (mark)
     - confirmed: not in_progress (is_in_progress). measured or skipped
     """
 
@@ -68,7 +68,7 @@ class JournalEntry(WorkInProgressRow):
         return self.reading_status != SKIPPED
 
     def make_skipped(self) -> "JournalEntry":
-        """A copy of it, skipped, as it is written: stamped now, its remarks kept.
+        """A copy of it, skipped now, as it is written: its remarks kept.
 
         A copy, so it is unchanged should the write fail.
         - no reading: no device, the ml and live values n.a, not taken
@@ -76,13 +76,12 @@ class JournalEntry(WorkInProgressRow):
         """
         skipped = replace(
             self,
-            reading_status=SKIPPED,
             device="",
             remarks=self.remarks.strip(),
             ml=NOT_AVAILABLE,
             **dict.fromkeys(METRICS, NOT_AVAILABLE),
         )
-        skipped.stamp(datetime.now(TIMEZONE))
+        skipped.mark(SKIPPED, datetime.now(TIMEZONE))
         return skipped
 
     def with_live_values(self, live_values: dict[str, str]) -> "JournalEntry":
@@ -95,6 +94,6 @@ class JournalEntry(WorkInProgressRow):
         A copy, so it is unchanged should the write fail.
         - remarks of spaces only: none
         """
-        confirmed = replace(self, reading_status=MEASURED, device=device, remarks=self.remarks.strip())
-        confirmed.stamp(datetime.now(TIMEZONE))
+        confirmed = replace(self, device=device, remarks=self.remarks.strip())
+        confirmed.mark(MEASURED, datetime.now(TIMEZONE))
         return confirmed

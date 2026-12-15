@@ -16,8 +16,8 @@ class JournalEntryCsv(WorkInProgressCsv[JournalEntry]):
 
     - one csv per walk: removed once the review page has submitted it, the next read makes it again, every row
       in_progress, its values empty: a walk starts empty
-    - a row in_progress holds its key only, unless the review or a Submit that failed set a value in it: what is
-      typed in its card is the page's, until it is confirmed or skipped
+    - a row in_progress holds what is typed in its card, written at each change, and what the review or a Submit
+      that failed set in it
     - the walk page writes one row at a time, by its key (write_row, reset_row). the review page sets values in place
     """
 
