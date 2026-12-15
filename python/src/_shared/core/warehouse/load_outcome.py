@@ -1,11 +1,16 @@
-"""What a load of a file ended with, from its report (load_dataset.load_file), or why there is none: what a page shows
-after a submission."""
+"""What a load of a file ended with, from its report (load_dataset.read_report), or why there is none: what a page shows
+once its run has ended."""
 
+import logging
 from dataclasses import dataclass, field
+
+import httpx
 
 from _shared.core.warehouse import load_dataset
 from _shared.core.warehouse.failures_feedback_load import FailuresFeedbackLoad, read_failures_feedback_load
 from _shared.core.warehouse.failures_feedback_row import FailuresFeedbackRow, read_failures_feedback_rows
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -40,3 +45,19 @@ def read_load_outcome(report: dict) -> LoadOutcome:
         failures_load=read_failures_feedback_load(report),
         failures_rows=read_failures_feedback_rows(report),
     )
+
+
+async def read_run_outcome(run_id: str) -> LoadOutcome:
+    """The outcome of a run that has ended, from its report. No report, or the report not read: an outcome not
+    reported, its headline why, and a warning logged."""
+    try:
+        report = await load_dataset.read_report(run_id)
+    except httpx.HTTPError as error:
+        logger.warning("run %s: its report not read: %r", run_id, error)
+        return LoadOutcome(headline=f"The load's report not read: {error}", is_reported=False)
+    if report is None:
+        logger.warning("run %s: the load ended with no report", run_id)
+        return LoadOutcome(
+            headline="The load ended with no report: Airflow's log of report_failures says why", is_reported=False
+        )
+    return read_load_outcome(report)

@@ -1,4 +1,4 @@
-"""A failure of one row of the file, from a load's report (load_dataset.load_file): what the grid highlights.
+"""A failure of one row of the file, from a load's report (load_dataset.read_report): what the grid highlights.
 
 - one per test that failed or warned on a record: the report's failures_rows (.scratch/report-failures/spec.md),
   one element per record with its failures inside, flattened, each failure with its record's load_record_number

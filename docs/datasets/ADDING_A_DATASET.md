@@ -255,12 +255,12 @@ Anything of an existing app the new one needs moves to `_shared/` first, as a st
 - the file goes to the dataset's user files folder, `USER_FILES_MOUNT / "<dataset>"` (`<web app>/settings.py`), made when missing: the webapps container mounts the whole user files folder (`docker/compose.yaml`, the `webapps` service's `volumes`), so nothing there changes.
 - the load is started through Airflow's API (`_shared/core/warehouse/load_dataset.py`), and the failures it reports shown row by row and field by field (`_shared/core/warehouse/failures_feedback_*.py`).
 - what the app reuses:
-  - `Submission` (`_shared/core/warehouse/submission.py`): the draft copied to its file, the file's load, its steps, one load per draft at a time, found again by a page opened while it runs.
-  - the submitted file's folder and name (`get_submitted_files_folder`, `get_submitted_file_name` in `_shared/settings.py`), and who hears a load: the dataset's hooks and the open pages (`_shared/core/warehouse/load_events.py`).
-  - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`.
+  - `Submission` (`_shared/core/warehouse/submission.py`): the draft copied to its file, the file's load started. The run is only in Airflow: nothing of it is kept on the server.
+  - the submitted file's folder and name (`get_submitted_files_folder`, `get_submitted_file_name` in `_shared/settings.py`).
+  - in `_shared/ui/`: `SubmitFlow` (`submit_flow.py`, the question, the load dialog and the report box of every Submit), `FailureTooltip`, `StatusBar`, `ConfirmDialog`. The flow reads the load from Airflow itself: as the page opens, the latest run of the draft's file of today (`conf_contains` on its path); while a run has not ended, every 2 seconds. A refresh, a second tab and a restart of the web app are one case.
 - what the app writes itself (GroSens' in `grosens_readings/`):
   - its csv module, `core/<dataset>_csv.py`: `DATASET`, the columns read from bronze, the rows, the rule of a typed value.
-  - its hooks on a load, if any, such as a file written once published: a `LoadListener` registered in `web_app.py` (`add_dataset_hooks`).
+  - what its page does around the shared flow, if anything, as `SubmitFlow`'s arguments: `on_file_written` (another file written from the submitted one, before its load starts), `on_load_ended` (the grid highlighted from the outcome), `on_user_done`.
   - its grid or form: the shared `WorkInProgressGrid` (`_shared/ui/`), subclassed only for behaviour of its own, such as what a cell takes and how it is written (`read_cell_input`). A row's grid row id is its place in the draft, AG Grid's own; a failure's `load_record_number` is the row's place in the submitted file, the draft copied, 0 for the first: its grid row id.
 
 ### 3.3 Its tests on dev

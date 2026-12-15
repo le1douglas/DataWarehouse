@@ -71,13 +71,13 @@ python/src/
         settings.py       what every web app shares: TIMEZONE, VERSION, USER_FILES_MOUNT, AIRFLOW_API_URL, and a
                           submitted file's folder and name
         core/             the shared behaviour: the web apps found by their folders (web_apps.py), the warehouse
-                          through Airflow's API (warehouse/), a draft's submission included: its load
-                          (submission.py), who hears the load (load_events.py)
+                          through Airflow's API (warehouse/), a draft's submission included: its file and its
+                          load started (submission.py), the load read by the page (load_dataset.py)
         pages/home/       the page at /: every web app, a link to /<web app>
         ui/               the shared elements: status bar, confirm dialog, the submit flow (submit_flow.py) with
                           the load dialog and load report box, and the failure tooltip of a submission
     <web app>/            one per web app, named after it, such as journal_entries
-        web_app.py        its pages imported, the datasets it writes (DATASETS), their hooks on a load, if any
+        web_app.py        its pages imported, the datasets it writes (DATASETS)
         settings.py       its own settings
         core/             its behaviour
         pages/<page>/     one folder per page: <page>_page.py, its route, and ui/, the elements only it uses

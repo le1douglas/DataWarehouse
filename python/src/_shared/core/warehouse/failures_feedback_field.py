@@ -1,4 +1,4 @@
-"""A staging column a failure of a row names, from a load's report (load_dataset.load_file): what staging judged, and
+"""A staging column a failure of a row names, from a load's report (load_dataset.read_report): what staging judged, and
 what the file sent it as.
 
 - one per key of a row failure's fields (.scratch/report-failures/spec.md), in failures_feedback_row.py

@@ -1,6 +1,8 @@
 """Temporary: the csv of a walk in the old journal entries format, the Bluelab export written before the new csv
-schema. Written once a load of a walk is published, from its submitted file, until nothing reads the old format: the
-dataset's on_load_published, registered by web_app.py.
+schema. Written at each Submit of a walk, from its submitted file, once written and before its load starts, until
+nothing reads the old format: the review page's on_file_written (pages/walk_review/walk_review_page.py).
+
+- outside Airflow: written whatever the load ends with, a refused one too. The next Submit overwrites it
 
 The old format has no spot, bench or reading_status:
 - a spot is told only by its place in its room, so the rows are in the walk's order: the draft's, as it was made
@@ -14,7 +16,6 @@ import csv
 from datetime import datetime
 from pathlib import Path
 
-from _shared.core.warehouse.load_outcome import LoadOutcome
 from _shared.core.warehouse.submission import Submission
 from _shared.core.work_in_progress_row import IN_PROGRESS, NOT_AVAILABLE, SKIPPED
 from _shared.settings import TIMEZONE
@@ -37,12 +38,11 @@ OLD_CSV_COLUMNS = (
 )
 
 
-def write_old_format(submission: Submission, outcome: LoadOutcome) -> None:  # noqa: ARG001
-    """The dataset's on_load_published: the submitted file in the old format, OLD_SUBMIT_DIR under the same name,
-    overwriting a file there. Only for a published load.
+def write_old_format(submission: Submission) -> None:
+    """The review page's on_file_written: the submitted file in the old format, OLD_SUBMIT_DIR under the same name,
+    overwriting a file there.
 
-    - outcome: not read, given to every on_load_published
-    - OSError: a file could not be read or written, logged by the submission
+    - OSError: a file could not be read or written: not submitted, the Submit flow says why
     """
     with submission.target.open(newline="") as file:
         rows = list(csv.DictReader(file))

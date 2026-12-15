@@ -21,8 +21,8 @@ WEB_APPS = [importlib.import_module(f"{name}.web_app") for name in get_web_app_n
 
 # __mp_main__: the reload process of ui.run imports this module under that name
 if __name__ in {"__main__", "__mp_main__"}:
-    # the apps' own info lines in the container's log too, such as how each load ended
-    # - httpx warnings only: its info is a line per request, one every POLL_INTERVAL while a load runs
+    # the apps' own info and warning lines in the container's log too, such as a load whose report was not read
+    # - httpx warnings only: its info is a line per request, one every POLL_INTERVAL per page following a load
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     # the columns of each dataset a web app writes, once per start: in __main__ only, so the reload process inherits

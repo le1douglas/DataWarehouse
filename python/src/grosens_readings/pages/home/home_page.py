@@ -5,12 +5,10 @@ from datetime import datetime
 
 from nicegui import ui
 
-from _shared.core.warehouse.load_events import LoadListener
 from _shared.core.warehouse.load_outcome import LoadOutcome
-from _shared.core.warehouse.submission import Submission
 from _shared.settings import TIMEZONE
 from _shared.ui.status_bar import StatusBar
-from _shared.ui.submit_flow import SubmitFlow, hear_loads
+from _shared.ui.submit_flow import SubmitFlow
 from grosens_readings.core.grosens_readings_csv import GrosensReadingsCsv
 from grosens_readings.pages.home.ui.readings_grid import ReadingsGrid
 
@@ -21,15 +19,18 @@ def draw_home_page() -> None:
     and Submit: then the load of the submission, in the load dialog. Published, the dialog says so and the grid stays
     as it is; otherwise why above the grid and on its cells.
 
-    What Submit does and how a load is shown is the shared SubmitFlow's (_shared/ui/submit_flow.py), in every open
-    page of the draft. The page places the button and highlights its grid."""
+    What Submit does and how a load is shown is the shared SubmitFlow's (_shared/ui/submit_flow.py), which reads the
+    load from Airflow, also as the page opens. The page places the button and highlights its grid."""
     today = datetime.now(TIMEZONE).date()
     # today's: made again from today's copy after a Submit, new the next day
     draft = GrosensReadingsCsv(today)
 
-    def show_row_failures(_: Submission, outcome: LoadOutcome) -> None:
-        """A load not published: its failures of the rows on the grid's cells. No report: the grid as it was."""
-        if outcome.is_reported:
+    def show_row_failures(outcome: LoadOutcome) -> None:
+        """A load's end on the grid's cells: published, none; not published, its failures of the rows. No report: the
+        grid as it was."""
+        if outcome.is_published:
+            grid.show_failures([])
+        elif outcome.is_reported:
             grid.show_failures(outcome.failures_rows)
 
     ui.page_title("GroSens readings")
@@ -44,13 +45,6 @@ def draw_home_page() -> None:
     with status_bar.right:
         ui.button("Submit", icon="send", on_click=lambda: submit_flow.submit()).props("flat")
     # its report box here, above the grid. Done of a published load only closes its dialog
-    submit_flow = SubmitFlow(draft)
+    # - its load read once the page is connected, so after the grid is drawn: it highlights the grid
+    submit_flow = SubmitFlow(draft, on_load_ended=show_row_failures)
     grid = ReadingsGrid(draft).classes("w-full grow")
-    # the grid's highlights, from the draft's loads: a published one clears them
-    hear_loads(
-        draft,
-        LoadListener(
-            on_load_published=lambda _submission, _outcome: grid.show_failures([]),
-            on_load_not_published=show_row_failures,
-        ),
-    )
