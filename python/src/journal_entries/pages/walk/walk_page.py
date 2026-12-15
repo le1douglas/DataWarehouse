@@ -24,7 +24,7 @@ from _shared.core.warehouse.submission import is_loading
 from _shared.ui.confirm_dialog import ConfirmDialog
 from _shared.ui.page_layout import fill_screen_height
 from _shared.ui.status_bar import StatusBar
-from journal_entries import routes
+from journal_entries import page_urls
 from journal_entries.core.journal_entry.journal_entry import AbsolutePosition, JournalEntry
 from journal_entries.core.journal_entry.journal_entry_csv import JournalEntryCsv
 from journal_entries.core.walk.walk import Walk, get_walk_title, is_review_allowed
@@ -46,20 +46,20 @@ CONFIRM_KEY = "Enter"
 SKIP_KEY = "s"
 
 
-@ui.page(routes.WALK)
+@ui.page(page_urls.WALK)
 async def draw_walk_page(name: str) -> None:
     """The walk of the name, such as morning. Another name goes back to the app's start, a walk whose submission
     loads to its review page, as the page opens: Airflow asked once. A load started while the page is open, such as
     from another tab, is seen on a reload."""
     if name not in WALKS:
-        ui.navigate.to(routes.HOME)
+        ui.navigate.to(page_urls.HOME)
         return
     today = clock.today()
     # today's: made again from today's copy after a Submit, new the next day
     draft = JournalEntryCsv(name, today)
     # its review page shows the load until it ends: the draft is not changed while it is loaded
     if await is_loading(draft, today):
-        ui.navigate.to(routes.get_walk_review_url(name))
+        ui.navigate.to(page_urls.get_walk_review_url(name))
         return
     # local to the page. one visitor at a time works on the draft
     WalkPage(name, Walk(draft))
@@ -76,7 +76,7 @@ class WalkPage:
 
     def __init__(self, name: str, walk: Walk) -> None:
         self._walk = walk
-        self._review_url = routes.get_walk_review_url(name)
+        self._review_url = page_urls.get_walk_review_url(name)
         ui.page_title(get_walk_title(name))
         # the cards fill what the status bar leaves, more scrolls in the room panels
         fill_screen_height()
@@ -87,7 +87,7 @@ class WalkPage:
         )
         ConnectDialog(self._pen, attach_connect)
 
-        status_bar = StatusBar(back_url=routes.HOME)
+        status_bar = StatusBar(back_url=page_urls.HOME)
         with status_bar.center:
             self._room_selector = RoomSelector(walk.open_room, has_room=walk.has_room, on_move=self._move_room)
         with status_bar.right:

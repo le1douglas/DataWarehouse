@@ -82,15 +82,15 @@ python/src/
                           the submit page that puts them together (submit_page.py)
     <web app>/            one per web app, named after it, such as journal_entries
         web_app.py        its pages imported, WEB_APP: its title and its start
-        routes.py         every url of the app, once: the patterns of @ui.page and the functions that fill them
+        page_urls.py      every url of the app, once: the patterns of @ui.page and the functions that fill them
         settings.py       its own settings, its TITLE included. no NiceGUI: core/ reads it
         core/             its behaviour: its row class and csv class at least
         pages/<page>/     one folder per page: <page>_page.py, its route, and ui/, the elements only it uses
 ```
 
-- A new web app: a folder with `web_app.py` (`WEB_APP`), `routes.py`, `settings.py` (`TITLE`), a row class and a csv class in `core/`, and a page that calls `draw_submit_page` (`_shared/ui/submit_page.py`) with what differs: its title, where Back goes, what a cell takes. The grid, Submit, the load, its failures and the status bar come with it.
+- A new web app: a folder with `web_app.py` (`WEB_APP`), `page_urls.py`, `settings.py` (`TITLE`), a row class and a csv class in `core/`, and a page that calls `draw_submit_page` (`_shared/ui/submit_page.py`) with what differs: its title, where Back goes, what a cell takes. The grid, Submit, the load, its failures and the status bar come with it.
 - What differs per dataset is an argument of the shared code (a page's, the grid's `read_cell_input`), not a subclass that overrides a method; a dataset subclasses only the draft's row and csv.
-- The clock is read only through `_shared/core/clock.py` (`now`, `today`), urls only through the app's `routes.py`, Airflow only through `airflow_api.py`.
+- The clock is read only through `_shared/core/clock.py` (`now`, `today`), urls only through the app's `page_urls.py`, Airflow only through `airflow_api.py`.
 - A draft's columns are its row class's fields, one per column of the bronze table, in its order: declared once in Python, checked by the load's ingest.
 - Reference data is read from the warehouse through Airflow (the DAG `get_reference_data`) the first time a page needs it, once per process, such as the rooms (`_shared/core/warehouse/rooms.py`): never a copy of a seed kept by hand. Nothing is read as the server starts.
 - The classes and modules, folder by folder: `docs/WEB_APPS_CLASS_DIAGRAM.md`. A change to them updates it.

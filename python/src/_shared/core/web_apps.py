@@ -21,7 +21,7 @@ class WebApp:
     """What the page at / knows of a web app.
 
     - title: its name for people, such as GroSens readings: its link at /
-    - home_url: its start, /<its folder>, as its routes.py has it
+    - home_url: its start, /<its folder>, as its page_urls.py has it
     """
 
     title: str

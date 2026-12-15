@@ -5,7 +5,7 @@ from collections.abc import Callable
 from nicegui import ui
 
 from _shared.ui.status_bar import draw_back_button
-from journal_entries import routes
+from journal_entries import page_urls
 from journal_entries.core.pens.pen import Pen
 
 
@@ -30,5 +30,5 @@ class ConnectDialog(ui.dialog):
                 ui.spinner()
                 ui.label("Connecting...")
             connecting.bind_visibility_from(pen, "connecting")
-            draw_back_button(routes.HOME)
+            draw_back_button(page_urls.HOME)
         attach_connect(connect)
