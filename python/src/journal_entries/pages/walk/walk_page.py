@@ -44,9 +44,9 @@ def draw_walk_page(name: str) -> None:
     if name not in WALKS:
         ui.navigate.to("/journal_entries")
         return
-    journal = JournalEntryCsv(name)
-    # its review page shows the load until it ends: the csv is not changed while it is loaded
-    if get_running_submission(journal) is not None:
+    draft = JournalEntryCsv(name)
+    # its review page shows the load until it ends: the draft is not changed while it is loaded
+    if get_running_submission(draft) is not None:
         ui.navigate.to(f"/journal_entries/{name}/review")
         return
     ui.page_title(f"{name.capitalize()} walk")
@@ -55,8 +55,8 @@ def draw_walk_page(name: str) -> None:
     # the screen's height, so the cards can fill what the status bar leaves. more scrolls in the room panels
     ui.query(".nicegui-content").classes("h-screen")
 
-    # local to the page. one visitor at a time works on the csv
-    walk = Walk(WALKS[name], journal)
+    # local to the page. one visitor at a time works on the draft
+    walk = Walk(draft)
 
     def move_room(step: int) -> None:
         """Moves to the room step rooms away: what is typed in every card is kept, so nothing to ask."""

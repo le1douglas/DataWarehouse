@@ -14,7 +14,6 @@ from datetime import datetime
 from typing import ClassVar
 
 from _shared.core.work_in_progress_row import MEASURED, NOT_AVAILABLE, SKIPPED, WorkInProgressRow, is_set
-from _shared.settings import TIMEZONE
 
 # the live values, by the name the pen gives them
 METRICS = ("ph", "ec", "temperature")
@@ -36,7 +35,8 @@ class JournalEntry(WorkInProgressRow):
     - ml, remarks: typed by the user, empty for none, written at each change. remarks is optional
     - read from the csv as it is: an unconfirmed one too, with what is typed in it
     - reading_status: in_progress, until it is confirmed (measured) or skipped
-    - date_time, device: set when it is confirmed or skipped, with its reading_status (mark)
+    - date_time, device: set when it is confirmed or skipped, with its reading_status (mark), at the moment given:
+      it never reads the clock
     - confirmed: not in_progress (is_in_progress). measured or skipped
     """
 
@@ -67,8 +67,8 @@ class JournalEntry(WorkInProgressRow):
         """It has a reading: ml and live values. Every reading_status but skipped, in_progress too."""
         return self.reading_status != SKIPPED
 
-    def make_skipped(self) -> "JournalEntry":
-        """A copy of it, skipped now, as it is written: its remarks kept.
+    def make_skipped(self, timestamp: datetime) -> "JournalEntry":
+        """A copy of it, skipped at the timestamp, as it is written: its remarks kept.
 
         A copy, so it is unchanged should the write fail.
         - no reading: no device, the ml and live values n.a, not taken
@@ -81,19 +81,19 @@ class JournalEntry(WorkInProgressRow):
             ml=NOT_AVAILABLE,
             **dict.fromkeys(METRICS, NOT_AVAILABLE),
         )
-        skipped.mark(SKIPPED, datetime.now(TIMEZONE))
+        skipped.mark(SKIPPED, timestamp)
         return skipped
 
     def with_live_values(self, live_values: dict[str, str]) -> "JournalEntry":
         """A copy of it, with the pen's live values, by metric: what is_ready and make_confirmed judge."""
         return replace(self, **live_values)
 
-    def make_confirmed(self, device: str) -> "JournalEntry":
-        """A copy of it, measured, as it is written: taken now by the device.
+    def make_confirmed(self, device: str, timestamp: datetime) -> "JournalEntry":
+        """A copy of it, measured, as it is written: taken by the device at the timestamp.
 
         A copy, so it is unchanged should the write fail.
         - remarks of spaces only: none
         """
         confirmed = replace(self, device=device, remarks=self.remarks.strip())
-        confirmed.mark(MEASURED, datetime.now(TIMEZONE))
+        confirmed.mark(MEASURED, timestamp)
         return confirmed

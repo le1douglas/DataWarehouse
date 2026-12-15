@@ -28,9 +28,9 @@ def draw_walk_review_page(name: str) -> None:
     if name not in WALKS:
         ui.navigate.to("/journal_entries")
         return
-    journal = JournalEntryCsv(name)
+    draft = JournalEntryCsv(name)
     # reviewed only when submitted: a walk not complete goes back to its page, but with always allow review set
-    if not is_review_allowed(journal):
+    if not is_review_allowed(draft):
         ui.navigate.to(f"/journal_entries/{name}")
         return
 
@@ -46,7 +46,7 @@ def draw_walk_review_page(name: str) -> None:
         - a load of the walk running, started in another tab: nothing written, the file it reads stays as it is
         """
         try:
-            submission = WalkSubmission(journal, journal.prepare_for_submit())
+            submission = WalkSubmission(draft, draft.prepare_for_submit())
         except (OSError, ValueError) as error:
             ui.notify(f"Not submitted: {error}", type="negative")
             return
@@ -55,7 +55,7 @@ def draw_walk_review_page(name: str) -> None:
         ):
             return
         # after the question, as a load may start while it is asked: nothing awaited from here to start_load
-        if get_running_submission(journal) is not None:
+        if get_running_submission(draft) is not None:
             ui.notify(f"Not submitted: a submission of the {name} walk is loading, open the page again", type="warning")
             return
         try:
@@ -107,15 +107,15 @@ def draw_walk_review_page(name: str) -> None:
     with status_bar.right:
         submit_button = ui.button("Submit", icon="send", on_click=submit).props("flat")
         # asked once: the grid adds, deletes and moves no row, so the walk stays as complete as it was
-        submit_button.set_enabled(is_review_allowed(journal))
+        submit_button.set_enabled(is_review_allowed(draft))
     # one dialog for the page: a submission that would overwrite one
     confirm_dialog = ConfirmDialog()
     # one for the page: open while a submission loads, and after it when published
     load_dialog = LoadDialog(on_done=lambda: ui.navigate.to("/journal_entries"))
     # why the load of the submission was not published: hidden until one is not
     report_box = LoadReportBox()
-    grid = WorkInProgressGrid(journal).classes("w-full grow")
+    grid = WorkInProgressGrid(draft).classes("w-full grow")
     # opened while a submission of the walk loads, such as after a refresh or in another tab: waits for it too
-    running_submission = get_running_submission(journal)
+    running_submission = get_running_submission(draft)
     if running_submission is not None:
         background_tasks.create(show_load(running_submission), name="show the running load", context=ui.context.client)
