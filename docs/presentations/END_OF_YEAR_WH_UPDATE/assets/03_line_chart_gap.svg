@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="800" viewBox="0 0 1000 800">
+  <defs>
+    <pattern id="missing" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="24" height="24" fill="#fdecea"/>
+      <rect width="10" height="24" fill="#d93025" opacity="0.6"/>
+    </pattern>
+  </defs>
+  <rect width="1000" height="800" fill="#ffffff"/>
+  <rect x="231" y="40" width="163" height="700" fill="url(#missing)"/>
+  <rect x="553" y="40" width="127" height="700" fill="url(#missing)"/>
+  <polyline points="80,348 115,302 151,325 187,280 223,257 " fill="none" stroke="#2d5a27" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="80" cy="348" r="8" fill="#2d5a27"/>
+  <circle cx="115" cy="302" r="8" fill="#2d5a27"/>
+  <circle cx="151" cy="325" r="8" fill="#2d5a27"/>
+  <circle cx="187" cy="280" r="8" fill="#2d5a27"/>
+  <circle cx="223" cy="257" r="8" fill="#2d5a27"/>
+  <polyline points="402,242 438,212 474,227 510,196 545,219 " fill="none" stroke="#2d5a27" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="402" cy="242" r="8" fill="#2d5a27"/>
+  <circle cx="438" cy="212" r="8" fill="#2d5a27"/>
+  <circle cx="474" cy="227" r="8" fill="#2d5a27"/>
+  <circle cx="510" cy="196" r="8" fill="#2d5a27"/>
+  <circle cx="545" cy="219" r="8" fill="#2d5a27"/>
+  <polyline points="689,204 725,174 760,189 796,151 832,166 868,136 904,159 940,121 " fill="none" stroke="#2d5a27" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="689" cy="204" r="8" fill="#2d5a27"/>
+  <circle cx="725" cy="174" r="8" fill="#2d5a27"/>
+  <circle cx="760" cy="189" r="8" fill="#2d5a27"/>
+  <circle cx="796" cy="151" r="8" fill="#2d5a27"/>
+  <circle cx="832" cy="166" r="8" fill="#2d5a27"/>
+  <circle cx="868" cy="136" r="8" fill="#2d5a27"/>
+  <circle cx="904" cy="159" r="8" fill="#2d5a27"/>
+  <circle cx="940" cy="121" r="8" fill="#2d5a27"/>
+  <line x1="50" y1="40" x2="50" y2="740" stroke="#555" stroke-width="4"/>
+  <line x1="50" y1="740" x2="960" y2="740" stroke="#555" stroke-width="4"/>
+</svg>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="6" dy="10" stdDeviation="10" flood-color="#2d5a27" flood-opacity="0.3"/>
+    </filter>
+    <linearGradient id="cover" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a7232"/><stop offset="1" stop-color="#2d5a27"/>
+    </linearGradient>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1c3a18"/><stop offset="0.6" stop-color="#2a5424"/><stop offset="1" stop-color="#1f4019"/>
+    </linearGradient>
+  </defs>
+
+  <g filter="url(#shadow)">
+    <!-- back cover and the block of pages -->
+    <rect x="150" y="166" width="336" height="500" rx="12" fill="#1f4019"/>
+    <rect x="146" y="156" width="328" height="496" rx="4" fill="#fbf7ea"/>
+    <g stroke="#e2dccb" stroke-width="1.5">
+      <path d="M462 168 V640 M466 168 V640 M470 168 V640"/>
+      <path d="M160 646 H468 M160 642 H468"/>
+    </g>
+    <!-- front cover -->
+    <rect x="114" y="140" width="344" height="500" rx="12" fill="url(#cover)"/>
+    <rect x="114" y="140" width="40" height="500" rx="10" fill="url(#spine)"/>
+    <path d="M154 146 V634" stroke="#4d8a43" stroke-width="2"/>
+  </g>
+
+  <!-- the gold frame -->
+  <rect x="184" y="196" width="244" height="388" rx="8" fill="none" stroke="#e0b94a" stroke-width="3"/>
+  <rect x="194" y="206" width="224" height="368" rx="5" fill="none" stroke="#e0b94a" stroke-width="1.2"/>
+
+  <!-- a seedling above the title -->
+  <g transform="translate(306 340)" fill="#f0c94a">
+    <path d="M0 0 V-46" stroke="#f0c94a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M0 -30 C-6 -52 -32 -58 -42 -52 C-38 -34 -16 -26 0 -30 Z"/>
+    <path d="M0 -40 C6 -62 32 -68 42 -62 C38 -44 16 -36 0 -40 Z"/>
+  </g>
+
+  <!-- the title -->
+  <text x="306" y="420" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="50" font-style="italic" font-weight="bold" fill="#f0c94a">Success</text>
+  <path d="M246 450 H366" stroke="#e0b94a" stroke-width="2"/>
+  <circle cx="306" cy="450" r="5" fill="#e0b94a"/>
+
+  <!-- the ribbon bookmark -->
+  <path d="M392 648 V712 L404 698 L416 712 V648 Z" fill="#c0392b"/>
+</svg>
